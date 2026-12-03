@@ -1,136 +1,51 @@
 ---
 name: frontend-mod-ui
-description: Design guidance for building mod UIs that integrate with AFNM's visual style using GameDialog, GameButton, BackgroundImage, and other game-provided components. Activate when creating mod settings panels, custom screens, injected UI, or persistent overlays.
+description: Design guidance for building mod UIs that integrate with AFNM's visual style using GameDialog, GameButton, BackgroundImage, overrideInventory, and other game-provided components. Activate when creating mod settings panels, custom screens, tabs, injected UI, or persistent overlays.
 ---
 
 # Skill: Frontend Mod UI Design
 
-Design guidance for building mod UIs that integrate well with AFNM's visual style.
+Design guidance for building mod UIs that integrate cleanly with AFNM's visual style and React 19 / MUI 9 runtime.
 
-## When to activate
+## When to Activate
 
-- When creating a mod settings panel with `registerOptionsUI`
-- When building a custom screen with `addScreen`
-- When injecting UI with `injectUI`
-- When creating a persistent overlay
+- Creating a mod settings panel with `registerOptionsUI`
+- Building a custom screen (`addScreen`) or built-in dialog tab (`addTab`)
+- Overriding the Spatial Ring (`modAPI.ui.overrideInventory`) or item actions (`hooks.onItemAction`)
+- Injecting UI with `injectUI` or mounting a persistent overlay
 
 ## Design Principles
 
 ### Match the game's visual language
 
-AFNM provides styled components through the screen API. Use them:
+AFNM exposes styled components on both `window.modAPI.components` and screen/options `api.components`:
+- `GameDialog` (content containers; `sm`, `md`, `lg` widths)
+- `GameButton` (`keybinding`, `fancyBorder` props) and `GameIconButton`
+- `BackgroundImage` (screen backgrounds with particle effects)
+- `PlayerComponent` (player character display)
+- `GameTooltip`, `GameTooltipBox`, `TooltipLine` (hover tooltips)
+- `ItemComponent`, `InventoryActions`, `VirtualInventoryGrid`, `GameFlowBinding`
+- `tooltips.*` and `recipes.*` (built-in item/technique/recipe components)
 
-- `GameDialog` for content containers (supports `sm`, `md`, `lg` widths)
-- `GameButton` for actions (supports `keybinding` and `fancyBorder` props)
-- `GameIconButton` for icon-only actions
-- `BackgroundImage` for screen backgrounds with particle effects
-- `PlayerComponent` to show the player character
-- `GameTooltip` for hover tooltips (wraps children with a tooltip provider)
-- `GameTooltipBox` for tooltip content containers
-- `TooltipLine` for individual tooltip lines
+### Runtime React & JSX
 
-### Use the game's React and MUI runtime
+`react`, `react-dom`, `react-dom/client`, `@mui/material`, and `@mui/icons-material` are externalized to the game's globals in `webpack.config.js` (Emotion is not externalized).
+- In `.ts` files (such as `src/modContent/index.ts`), use `window.React.createElement` (guarded as shown in the template).
+- In `.tsx` files, standard JSX works directly against the externalized `React` runtime.
 
-React, ReactDOM, MUI, and Emotion are provided by the game and externalized in webpack (see `typescript-afnm` skill). Use `window.React.createElement` in options panels where JSX may be unavailable; use normal imports in screen contexts.
+### Choose the right surface
 
-### Settings panel patterns
+1. **Settings (`registerOptionsUI`)**: Store cross-save settings in numeric global flags (`setGlobalFlag`); use `api.components.GameButton`.
+2. **Built-in dialog tabs (`actions.addTab`)**: Add a tab to `journal`, `techniques`, `inventory`, or `options` using `screenAPI.useSelector`.
+3. **Inventory overrides (`modAPI.ui.overrideInventory` & `hooks.onItemAction`)**: Prefer these over DOM scraping/injection for Spatial Ring customizations. Use `api.useItemActions(item)` + `InventoryActions` / `VirtualInventoryGrid` / `GameFlowBinding` to preserve native follow-up dialogs.
+4. **Full screens (`actions.addScreen`)**: Wrap with `BackgroundImage` + `GameDialog` (`onClose={() => api.actions.setScreen('location')}`) + `PlayerComponent` unless custom-rendering the player.
+5. **Contextual injection (`injectUI`)**: Verify DOM selectors and slot names against the live client (`'combat-victory'`, `'combat-topBarPlayerInfo'`, `'crafting-craftingScreen'`, etc.).
+6. **Persistent overlay (`document.body`)**: Only when the UI must survive screen transitions; use `position: fixed`, high `z-index`, `pointer-events: auto`, and a minimize/dismiss control.
 
-For `registerOptionsUI` components:
+### Tooltips, toasts, keybindings & theming
 
-- Use `window.React.createElement` directly (JSX may not be available in the options context)
-- Use `api.components.GameButton` for buttons
-- Store state in numeric global flags via `api.actions.setGlobalFlag`
-- Keep the panel focused: title, description, controls, footer
-
-### Screen layout structure
-
-```typescript
-<Box position="relative" flexGrow={1} display="flex" flexDirection="column">
-  <BackgroundImage image="..." screenEffect="dust" />
-  <GameDialog title="..." onClose={() => actions.setScreen('location')}>
-    {/* Content */}
-  </GameDialog>
-  <Box position="absolute" width="100%" height="100%" display="flex" flexDirection="column">
-    <Box flexGrow={1} />
-    <Box display="flex"><PlayerComponent /></Box>
-  </Box>
-</Box>
-```
-
-### Persistent overlay positioning
-
-- Use `position: fixed` with high `z-index`
-- Set `pointer-events: auto` on the overlay container
-- Keep overlays small and non-intrusive
-- Provide a way to minimize or dismiss
-
-### Tooltip patterns
-
-Use the game's tooltip components for consistent styling:
-
-```typescript
-<GameTooltip provider={() => (
-  <GameTooltipBox>
-    <TooltipLine>Effect description here</TooltipLine>
-  </GameTooltipBox>
-)}>
-  <span>Hover target</span>
-</GameTooltip>
-```
-
-Use `api.utils.parseTooltipLine(tooltip)` to render tooltip strings with colour tags, element tags, buff/item references as styled React nodes.
-
-### Toast notifications
-
-Use `window.modAPI.utils.showToast()` for transient feedback:
-
-```typescript
-window.modAPI?.utils?.showToast?.('Settings saved', 2000, 'success');
-```
-
-### Keybinding integration
-
-Register global keybindings with `actions.registerKeybinding()` during init.
-Use `api.useKeybinding(priority, bindings)` in screen components for contextual shortcuts.
-
-### UI injection sub-slots and positioning
-
-Screen-specific injection points for targeted UI injection:
-
-- `'combat-topBarPlayerInfo'` — player info area in combat
-- `'crafting-craftingScreen'` — crafting screen container
-- `'stoneCutting-jadeCuttingScreen'` — jade cutting screen container
-
-The `inject` helper accepts a placement parameter:
-
-```typescript
-inject(selectorOrElement, content, placement?)
-// Common placements: 'after', 'before', 'appendChild', 'prependChild', 'overlay'
-```
-
-### Game settings access
-
-Use `api.useGameSettings()` in screen components to read/write game settings:
-
-```typescript
-const settings = api.useGameSettings();
-// settings.skipSeenDialogue, settings.setSkipSeenDialogue(true), etc.
-```
-
-### Save state checks
-
-Use `window.modAPI?.utils?.getHasSaveLoaded?.()` to check if a save is loaded before accessing save-specific state.
-
-### Force UI refresh
-
-Use `window.modAPI?.actions?.triggerUIReset?.()` to force all UIRefreshWrapper components to unmount and remount.
-
-## Rules
-
-- Use GameDialog/GameButton instead of raw HTML elements in screen contexts.
-- Use `window.React.createElement` in options panels where JSX is unavailable.
-- Always include `PlayerComponent` in full screens unless custom-rendering the player.
-- Always provide a close/back action in dialogs (`onClose={() => actions.setScreen('location')}`).
-- Use `GameTooltip`/`GameTooltipBox`/`TooltipLine` for tooltips instead of custom tooltip implementations.
-- Use `showToast()` for transient user feedback instead of custom notification systems.
-- Test overlays across screen transitions (location, combat, crafting, events).
+- Render formatted game tooltips with `GameTooltip` / `GameTooltipBox` / `TooltipLine` and `api.utils.parseTooltipLine(tooltip)`.
+- Show transient feedback with `window.modAPI?.utils?.showToast?.(msg, 2000, 'success')`.
+- Register hotkeys via `actions.registerKeybinding()` and handle them in screens with `api.useKeybinding(priority, bindings)`.
+- Guard save-scoped UI with `window.modAPI?.utils?.getHasSaveLoaded?.()`.
+- Custom styling/fonts: `actions.addThemeOverride`, `actions.addCustomFont`, `actions.setCustomFontFamily`, `actions.addAvatarShader`.

@@ -1,12 +1,12 @@
 # ModAPI Quick Reference
 
-Compact cheat sheet for `afnm-types@0.7.17`. The package's `.d.ts` files define the signatures below; see also the [upstream docs](https://lyeeedar.github.io/AfnmExampleMod/).
+Compact cheat sheet for `afnm-types@0.7.23`. `node_modules/afnm-types/dist/*.d.ts` defines exact signatures; see also the [upstream docs](https://lyeeedar.github.io/AfnmExampleMod/).
 
 All methods are on `window.modAPI` unless noted otherwise.
 
 ---
 
-## State Access
+## State & Active Combat Access
 
 | Method | Returns | Notes |
 |--------|---------|-------|
@@ -14,18 +14,28 @@ All methods are on `window.modAPI` unless noted otherwise.
 | `subscribe(callback)` | `() => void` | Returns unsubscribe function; fires on every Redux action |
 | `actions.getGlobalFlags()` | `Record<string, number>` | Cross-save numeric flags |
 | `actions.setGlobalFlag(key, value)` | `void` | Persist a numeric flag across all saves |
-| `actions.startEvent(event)` | `boolean` | Starts the event only when no event is active; result reports whether it started |
+| `combat?.getCombatState()` | `CurrentCombatState \| undefined` | Live combat state (populated only during active combat) |
+| `combat?.setCombatState(state)` | `void` | Replace live combat state during active combat |
+| `combat?.getCombatLog()` | `CombatLogEntry[]` | Resolved combat log entries |
+| `combat?.isInCombat()` | `boolean` | Whether combat is currently active |
 
 ## UI Integration
 
 | Method | Signature | Notes |
 |--------|-----------|-------|
+| `ui.overrideInventory(config)` | `(ModInventoryOverrideConfig) => () => void` | Replace Spatial Ring contents (`contexts?: ('player' \| 'event')[]`, `priority?`, `component`) with error-boundary fallback; returns unregister fn |
 | `actions.registerOptionsUI(component)` | `(ModOptionsFC) => void` | Settings panel in mod-loading dialog |
 | `actions.registerKeybinding(definition)` | `(KeybindingDefinition) => void` | Register custom keybinding; appears in Controls > Mods |
 | `actions.triggerUIReset()` | `() => void` | Force all UIRefreshWrapper-wrapped components to unmount/remount |
 | `injectUI(slotId, generator)` | `(slot, (api, inject) => void) => void` | Inject React content into a named game dialog/screen slot |
 | `actions.addScreen(config)` | `({ key, component, music?, ambience? }) => void` | Register a full mod screen |
-| `actions.addTab(slot, config)` | `(ModTabSlot, ModTabConfig) => void` | Add a tab to supported built-in dialogs such as journal, techniques, inventory, or options |
+| `actions.addTab(slot, config)` | `(ModTabSlot, ModTabConfig) => void` | Add a tab to supported built-in dialogs (`journal`, `techniques`, `inventory`, `options`) |
+| `actions.addThemeOverride(overrides)` | `(Record<string, unknown>) => void` | Merge partial MUI `ThemeOptions` into the game theme |
+| `actions.addCustomFont(family, url, format, opts?)` | `(...) => void` | Register custom font (`opentype` \| `truetype` \| `woff` \| `woff2`) |
+| `actions.setCustomFontFamily(family)` | `(string) => void` | Set primary game font (must be added with `addCustomFont` first) |
+| `actions.addAvatarShader(id, shader)` | `(string, AvatarEffectShader) => void` | Register custom avatar effect shader |
+| `actions.addTranslation(lang, data)` | `(string, Record<string, unknown>) => void` | Merge/register translations programmatically |
+| `actions.setLanguageFontSize(lang, mult)` | `(string, number) => void` | Adjust font size multiplier for a language |
 
 ### `injectUI` Slot Names and Positioning
 
@@ -60,16 +70,28 @@ window.modAPI.injectUI('combat-victory', (api, inject) => {
 
 ## Screen/Options API (ModReduxAPI)
 
-Methods and hooks available from the `api` object passed to mod screens,
-options panels, and injected UI generators.
+Methods, hooks, and components available on the `api` / `screenAPI` object passed to mod screens, options panels, tabs, `overrideInventory`, and `injectUI` generators.
 
-| Method | Notes |
+| Member | Notes |
 |--------|-------|
+| `api.hasSave` | Whether a save is currently loaded |
+| `api.useSelector(selector)` | Subscribe to a slice of `RootState` |
+| `api.useItemActions(item)` | Resolve an owned `ItemDesc` to `{ groups, usageRestricted, hasUseAction }` shown by the Spatial Ring |
+| `api.useGameFlags()` | Access game flags in screen contexts |
+| `api.usePlaySfx()` | Play sound effects in screen contexts |
+| `api.useKeybinding(priority, bindings)` | Respond to registered keybindings in screen contexts |
+| `api.useGameSettings()` | Returns `GameSettingsProps` (incl. `disableIsometricCombat`, `enableStancePreview`, `skipSeenDialogue`, `sexuality`) |
+| `api.actions.setScreen(screen)` / `setLocation` / `setFlag` | Navigation and state updates |
 | `api.actions.setModData(modName, key, data)` | Store save-scoped JSON-serializable mod data |
 | `api.actions.removeModData(modName, key)` | Remove one save-scoped mod-data key |
+| `api.actions.startEvent(event)` | Returns `boolean` — starts `GameEvent` when no event is active |
+| `api.actions.startCombat(enemies, buffs?, bg?)` | Initiate combat encounter |
+| `api.actions.toggleFavoriteItem(itemKey)` / `getItemKey(item)` / `inspectItem(item)` | Spatial Ring item favourite toggle, key helper, and native action panel (`inspectItem` returns `boolean`) |
+| `api.actions.advanceTutorial(event?)` | Advance active tutorial step |
 | `api.actions.executeCraftingTechnique(technique)` | Execute a resolved crafting technique during an active crafting session |
 | `api.actions.previewCraftingTechnique(technique, state)` | Preview crafting technique results without dispatching Redux actions |
-| `api.useGameSettings()` | Returns `GameSettingsProps` — access to game settings with getters and setters |
+| `api.components.InventoryActions` / `VirtualInventoryGrid` / `GameFlowBinding` | Native Spatial Ring action list, virtualized grid, and `GameFlow` picker binding |
+| `api.utils.isUsableItem` / `matchesInventoryCategory` / `matchesInventorySearch` / `itemSelectionFlow` | Inventory filtering and selection-flow helpers |
 
 ```ts
 api.actions.setModData('myMod', 'draft', { seen: true });
@@ -93,13 +115,16 @@ window.modAPI.actions.addTab('journal', {
 |------|-----------|
 | `hooks.onLocationEnter` | `(locationId, gameFlags)` |
 | `hooks.onLootDrop` | `(items[], gameFlags)` |
+| `hooks.onConsumeItem` | `(item, target, gameFlags)` |
 | `hooks.onAdvanceDay` | `(days, gameFlags)` |
 | `hooks.onAdvanceMonth` | `(month, year, gameFlags)` |
+| `hooks.onDeleteCharacter` | `(saveInfo)` |
 
 ## Lifecycle Hooks — Mutation (return value modifies gameplay)
 
 | Hook | Parameters | Returns |
 |------|-----------|---------|
+| `hooks.onItemAction` | `(kind, (groups, item) => ...)` | `InventoryActionGroup[]` |
 | `hooks.onCreatePlayerCombatEntity` | `(player, combatEntity, breakthrough, gameFlags)` | `CombatEntity` |
 | `hooks.onCreatePlayerCraftingEntity` | `(player, craftingEntity, breakthrough, characters, gameFlags)` | `CraftingEntity` |
 | `hooks.onCreateEnemyCombatEntity` | `(enemy, combatEntity, gameFlags)` | `CombatEntity` |
@@ -110,6 +135,11 @@ window.modAPI.actions.addTab('journal', {
 | `hooks.onDeriveRecipeDifficulty` | `(recipe, recipeStats, gameFlags)` | `CraftingRecipeStats` |
 | `hooks.onGenerateExploreEvents` | `(locationId, events[], gameFlags)` | `LocationEvent[]` |
 | `hooks.onEventDropItem` | `(item, step, gameFlags)` | `ItemDesc` |
+| `hooks.onGameLoad` | `(state: RootState)` | `RootState` |
+| `hooks.onCombatBeforeStep` | `(step, ctx)` | `CurrentCombatState \| { cancel: true; logMessage: string } \| null` |
+| `hooks.onCombatAfterStep` | `(step, ctx)` | `CurrentCombatState \| null` |
+| `hooks.onCombatRoundStart` | `(ctx)` | `CurrentCombatState \| null` |
+| `hooks.onCombatRoundEnd` | `(ctx)` | `CurrentCombatState \| null` |
 
 Read-only combat hook pattern:
 
@@ -121,9 +151,9 @@ const unregister = window.modAPI.hooks.onCombatAfterStep((_step, ctx) => {
 // later: unregister()
 ```
 
-## Lifecycle Hooks — Equipment Upgrade & Reforge
+## Lifecycle Hooks — Equipment Upgrade, Reforge & Reharmonize
 
-These hooks intercept the equipment upgrade and reforge flows. Return `{ costItems?, resultItem? }` to override, or `undefined` to leave unchanged.
+These hooks intercept the equipment upgrade, reforge, and reharmonize flows. Return `{ costItems?, resultItem? }` to override, or `undefined` to leave unchanged.
 
 | Hook | Parameters | When |
 |------|-----------|------|
@@ -131,6 +161,8 @@ These hooks intercept the equipment upgrade and reforge flows. Return `{ costIte
 | `hooks.onCompleteEquipmentUpgrade` | `(baseItem, costItems, resultItem, gameFlags)` | Before upgrade completion dialog |
 | `hooks.onDeriveEquipmentReforgeRequirement` | `(baseItem, costItems, resultItem, gameFlags)` | Before reforge dialog is shown |
 | `hooks.onCompleteEquipmentReforge` | `(baseItem, costItems, resultItem, gameFlags)` | Before reforge completion dialog |
+| `hooks.onDeriveEquipmentReharmonizeRequirement` | `(baseItem, costItems, resultItem, gameFlags)` | Before reharmonize requirements are shown |
+| `hooks.onCompleteEquipmentReharmonize` | `(baseItem, costItems, resultItem, gameFlags)` | When reharmonizing completes |
 
 ## Lifecycle Hooks — Completion (return additional event steps)
 
@@ -235,6 +267,8 @@ teen backgrounds into treasure collections.
 
 ```
 actions.addBreakthrough(realm, breakthrough)
+actions.addAwakening(stat, path)           // Add/replace Body Forging / Meridian awakening choice
+actions.overrideForging(stat, overrides)   // Override forging thresholds/scaling/paths
 actions.addTechnique(technique)
 actions.addCombatVfx(definition)
 actions.addManual(manual)
@@ -320,7 +354,7 @@ actions.addUncutStone(realm, uncutStone)
 actions.addHarmonyType(harmonyType, config)
 ```
 
-Harmony is player-selected for sublime crafts in AFNM 0.7.17; it is not inferred
+Harmony is player-selected for sublime crafts in AFNM 0.7.17+; it is not inferred
 from item kind. Built-ins are `forge`, `alchemical`, `inscription`, `resonance`,
 `formless`, `enhancingEcho`, `eccentricDecree`, `captivatingCadence`, and
 `returningCycle` (nine total).
@@ -411,11 +445,30 @@ utils.getCraftingEquipmentStats(realm, progress, factors, type)
 utils.getClothingDefense(realm, scale)
 utils.getClothingCharisma(realm, mult)
 utils.getBreakthroughCharisma(realm, mult)
+utils.getPhysicalStatValue(effect, stats, forged?)
+utils.getAffinityMultiplier(points)
 utils.calculateDamage(attackPower, defenderDefense, defenderDr, defenderVulnerability, realm, realmProgress, defenderProtection)
 ```
 
-Combat uses unified player/enemy health; the damage helper takes no defense
-factor or cultivator-resistance argument.
+`getPhysicalStatValue` replaces the removed per-stat helpers (`eyesToCritChance`, `eyesToCritDamage`, `eyesToCritMultiplier`, `getResistance`, `getItemEffectiveness`, `dantianToMaxBarrier`). Combat uses unified player/enemy health; `calculateDamage` takes 7 arguments.
+
+## Utility Functions — Headless Combat Simulation
+
+On `window.modAPI.utils` for advisors, build testers, and AI tools:
+
+```
+utils.initCombat(payload, flags, inventoryItems)
+utils.beginRound(state)
+utils.advanceRound(state)
+utils.advanceRoundBurst(state, onStep?, maxSteps?)
+utils.cloneCombatState(state)
+utils.dropRenderOutput(state)
+utils.getAvailableAutoUseItems(...)
+utils.consumeAutoUseItems(...)
+utils.withAssessmentObserver(observer, run)
+utils.initialisePlayerCombatEquipment(player, combatEntity, combatState)
+utils.updatePlayerStanceFromRule(player, playerState, combatState)
+```
 
 ## Utility Functions — Mastery Builders
 
@@ -522,7 +575,10 @@ components.GameTooltip      // Tooltip wrapper (provider, children, flipped?, di
 components.GameTooltipBox   // Tooltip content box (isSecondary?, isAux?, removeWidthLimit?)
 components.TooltipLine      // Single tooltip line (children)
 components.ItemComponent    // Inventory cell; required item and equipped props
-components.tooltips        // ItemTooltip, TechniqueTooltip, CraftingBuffTooltip, etc.
+components.InventoryActions // Native Spatial Ring action group renderer
+components.VirtualInventoryGrid // Native virtualized inventory grid
+components.GameFlowBinding  // Binds a GameFlow item-selection picker to its dialog
+components.tooltips         // ItemTooltip, TechniqueTooltip, CraftingBuffTooltip, etc.
 components.recipes         // RecipesComponent, RecipeRow, RecipeDetails, RecipeIngredients, etc.
 components.ChildhoodIcon
 components.childhoodGlyphs
@@ -573,6 +629,8 @@ utils.getMaxPerfection(recipe, recipeStats, realm, maxStepsBoost?)
 Access via `window.modAPI.gameData`:
 
 ```
+physicalStats            Record<PhysicalStatistic, PhysicalStatDefinition>
+forgedStats              Record<PhysicalStatistic, ForgedStatDefinition>
 items                    Record<string, Item>
 characters               Record<string, Character>
 techniques               Record<string, Technique>
@@ -612,27 +670,21 @@ uncutStones              Record<Realm, UncutStonePool | undefined>
 tournamentConfigs        TournamentConfig[]
 ```
 
-## 0.7.17 Snapshot State
+## 0.7.23 Snapshot State
 
-- `research.queue` holds material, remaining/discovered recipes, progress, and
-  optional `materialReturned`; `research.glyphs` holds harmony glyphs that
-  multiply research speed.
-- `soulShardDelve` holds `delveKey`, optional `currentRun` (ordered nodes,
-  room/stage indexes, qither, blessings/curses/rewards), and per-delve
-  `progression`. There is no floor/max-floor pair.
-- Player formation/delve layouts are named persisted layouts with placements;
-  use their typed `current*Layout` / `stored*Layouts` fields.
-- `sect` holds rank, generated `disciples`, `authoredMembers`, population targets
-  and events, plus optional promotion tournaments, world disciples, and services.
-- `tournament` stores `tournamentId`, seed, optional character fighters, previous
-  and current rounds, carried `fighterHealth`, `tournamentBuffs`, and optional
-  crafting challenge/results. Static rules/rewards live in `gameData.tournamentConfigs`;
-  completion hooks still receive `victory`, `second`, or `defeat`.
-- `characters` exposes `followingCharacter`, `followingRemainingMonths`, and
-  optional `additionalFollowingCharacters`; there is no `followSlotMember`.
-- Event `HistoryItem.text` is `Translatable`, not necessarily a string; resolve
-  with `utils.t()` for display rather than applying string methods directly.
-- Explore repeat bookkeeping is
-  `location.currentLocationLastEvent` plus
-  `location.currentLocationLastEventCount`. Authored events can set
-  `repeatPenaltyMonths`.
+- `battles` (`BattlesState`) tracks active multi-unit Battle System encounters (`status`, raid/deployment state).
+- `player.player.extraFlames` holds additional equipped flames alongside legacy `supportFlame`.
+- `breakthrough.bodyForging.forging.forgedStats` tracks forged physical stats; `breakthrough.greaterMeridianOpening.opened` tracks Meridian Opening awakenings.
+- `inventory.items[]` (`InventoryItemState`) includes optional `attunements` and `corruption`, plus `harmonyAugment` / `hiddenPotential`.
+- `inventory.recipes[]` (`RecipeState`) tracks `savedProduction` (highest production stat recorded from a completed manual craft).
+- `month.summaries` holds structured `MonthEndSummary[]` entries (gardens, mines, research, inner world, manifestation).
+- `gameData.combatUsageBias` and `gameData.craftingActionUses` track combat/crafting usage statistics.
+- `location.activeMapEvents` tracks active world-map events alongside `currentMapEventName` / `currentMapEventDuration`.
+- `research.queue` holds material, remaining/discovered recipes, progress, and optional `materialReturned`; `research.glyphs` holds harmony glyphs that multiply research speed.
+- `soulShardDelve` holds `delveKey`, optional `currentRun` (ordered nodes, room/stage indexes, qither, blessings/curses/rewards), and per-delve `progression`.
+- Player formation/delve layouts use typed `current*Layout` / `stored*Layouts` fields.
+- `sect` holds rank, generated `disciples`, `authoredMembers`, `populationEvents`, `populationEventArchive` (with `populationEventArchiveOverlap`), `promotionTournaments`, `worldDisciples`, and `services`. (`populationTarget` was removed.)
+- `tournament` stores `tournamentId`, seed, optional character fighters, previous and current rounds, carried `fighterHealth`, `tournamentBuffs`, and optional crafting challenge/results; static rules/rewards live in `gameData.tournamentConfigs`.
+- `characters` exposes `followingCharacter`, `followingRemainingMonths`, and optional `additionalFollowingCharacters`.
+- Event `HistoryItem.text` is `Translatable`, not necessarily a string; resolve with `utils.t()` before string operations.
+- Explore repeat bookkeeping uses `location.currentLocationLastEvent` + `location.currentLocationLastEventCount`; authored events can set `repeatPenaltyMonths`.

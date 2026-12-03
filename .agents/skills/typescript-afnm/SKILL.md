@@ -7,98 +7,69 @@ description: TypeScript conventions and patterns specific to AFNM mod developmen
 
 TypeScript conventions and patterns specific to AFNM mod development.
 
-## When to activate
+## When to Activate
 
-- When writing or reviewing TypeScript code in this project
-- When adding new types or interfaces
-- When the agent is about to use `any` or skip type safety
+- Writing or reviewing TypeScript/TSX code in this project
+- Adding new types, interfaces, or `bun test` unit tests
+- Before reaching for `any`, `@ts-ignore`, or loosening strictness
 
 ## Conventions
 
 ### Strict mode
 
-This project uses `strict: true` in `tsconfig.json`. Never disable it.
+`tsconfig.json` uses `"strict": true` and `"isolatedModules": true`. Never disable them.
 
 ### Defensive ModAPI access
 
-Always use optional chaining. The API surface can change across game versions:
+Always use optional chaining so mods degrade gracefully if an API changes across game updates:
 
 ```typescript
-// Good
-window.modAPI?.hooks?.onLocationEnter?.((locationId, flags) => { });
+window.modAPI?.hooks?.onLocationEnter?.((locationId, flags) => {});
 const snap = window.modAPI?.getGameStateSnapshot?.() ?? null;
 const flags = window.modAPI?.actions?.getGlobalFlags?.() ?? {};
-
-// Bad — will crash if the method is removed in a future version
-window.modAPI.hooks.onLocationEnter((locationId, flags) => { });
 ```
 
-### Global type declarations
+### Module-evaluation safety (`afnm-extract-translations`)
 
-Extend `Window` in `src/global.d.ts` for any globals your mod exposes:
-
-```typescript
-declare global {
-  interface Window {
-    __myModInstalled?: Record<string, boolean>;
-    __afnmModDebug?: Record<string, MyDebugApi>;
-  }
-}
-```
+During `bun run build`, `afnm-extract-translations` bundles `src/**/*.ts(x)` (excluding `*.test.ts(x)` and `*.d.ts`) and executes module top-level code under Node **without** Webpack's `DefinePlugin` or a browser DOM.
+- Guard `typeof MOD_METADATA !== 'undefined'` if read at module scope, or read it inside `install()` / helper functions.
+- Guard DOM/window side effects so they only run inside `install()` when `window.modAPI` exists.
 
 ### Externalized dependencies
 
-React, ReactDOM, MUI, and MUI Icons are provided by the game runtime. They are configured as webpack externals — never bundle them:
+`webpack.config.js` externalizes these runtime globals — never bundle them:
+- `react` -> `React`
+- `react-dom`, `react-dom/client` -> `ReactDOM`
+- `@mui/material` -> `MaterialUI`
+- `@mui/icons-material` -> `MaterialUIIcons`
 
-```javascript
-// webpack.config.js — already configured
-externals: {
-  react: 'React',
-  'react-dom': 'ReactDOM',
-  '@mui/material': 'MaterialUI',
-  '@mui/icons-material': 'MaterialUIIcons',
-}
-```
+Note: `@emotion/react` and `@emotion/styled` are installed as dependencies for MUI typing/compatibility and are **not** externalized.
 
-### Flag types
+### `.ts` vs `.tsx`
 
-Global flags are `number` only. Use patterns like:
+- Plain `.ts` files cannot contain JSX; use `window.React.createElement(...)` (as in `src/modContent/index.ts`).
+- `.tsx` files compile JSX cleanly (`"jsx": "react"`) using the externalized `React` runtime.
 
-```typescript
-const enabled = (flags['myMod.enabled'] ?? 1) !== 0;  // boolean from number
-window.modAPI?.actions?.setGlobalFlag?.('myMod.enabled', enabled ? 1 : 0);
-```
+### `import type` from `afnm-types`
 
-### Import types from afnm-types
-
-Use the `afnm-types` package for all game type imports:
+Always use `import type` for `afnm-types` in runtime modules, and never import `GAME_VERSION` into bundled code (`scripts/mod-package.js` injects `MOD_METADATA.gameVersion` at build time):
 
 ```typescript
-import type { ModAPI, ModOptionsFC, RootState, CombatEntity } from 'afnm-types';
+import type { ModAPI, ModOptionsFC, RootState } from 'afnm-types';
 ```
 
-Do not import `GAME_VERSION` in runtime source. `scripts/mod-package.js` reads
-the installed package at build time and Webpack injects the complete
-`MOD_METADATA`; this keeps the `afnm-types` JavaScript surface out of mod bundles.
-
-For APIs whose helper types are not exported directly, infer from the
-available method instead of importing private package paths:
+For unexported helper types, derive them locally instead of importing internal package paths:
 
 ```typescript
-import type { ModAPI } from 'afnm-types';
-
-type ListedSave = Awaited<
-  ReturnType<ModAPI['utils']['listSaves']>
->[number];
+type ListedSave = Awaited<ReturnType<ModAPI['utils']['listSaves']>>[number];
 ```
 
-Keep this kind of helper local and small, and verify the method exists with
-`bun run runtime:grep -- "<method-name>"` before building UI around it.
+### Pure logic & testing
 
-## Guidelines
+Keep pure state/math/config helpers in separate modules (e.g. `src/modContent/config.ts`) without `window` or `MOD_METADATA` coupling so they can be tested fast with `bun test` (`*.test.ts`).
 
-- Avoid `any`. Use `unknown` and narrow with type guards. If `any` is unavoidable, add a comment explaining why.
-- Avoid disabling strict mode or adding `@ts-ignore` without a comment explaining the reason.
-- Run `bun run typecheck` before committing. The build script transpiles without full type checking.
-- Consider keeping game-shape assumptions in `src/modContent/` or a dedicated `src/integration/` folder.
-- Formatting: 2 spaces, single quotes, trailing commas, LF endings (controlled by `.prettierrc`).
+### Flag types & globals
+
+- Global flags are numeric (`Record<string, number>`): encode booleans as `0` / `1`.
+- Extend `Window` in `src/global.d.ts` for any mod globals (`__afnmModInstalled`, `__afnmModDebug`).
+- Avoid `any`; prefer `unknown` + type guards. Format with Prettier (`.prettierrc`: 2 spaces, single quotes, trailing commas, LF).

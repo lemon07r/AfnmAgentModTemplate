@@ -9,9 +9,11 @@ if (!fs.existsSync(translationsDir)) {
   process.exit(0);
 }
 
+const EXCLUDED_FILES = new Set(['template.json', 'metadata.json']);
+
 const files = fs
   .readdirSync(translationsDir)
-  .filter((file) => file.endsWith('.json') && file !== 'template.json');
+  .filter((file) => file.endsWith('.json') && !EXCLUDED_FILES.has(file));
 if (files.length === 0) {
   process.exit(0);
 }

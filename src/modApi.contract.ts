@@ -1,17 +1,25 @@
 import type {
+  AvatarEffectShader,
   BreakthroughState,
   Buff,
   CharactersState,
+  CombatEntity,
+  CombatState,
   CraftingEntity,
   CraftingStatistic,
+  CurrentCombatState,
+  GameEvent,
   HistoryItem,
+  InventoryItemState,
   ModAPI,
   ModReduxAPI,
+  PhysicalStatistic,
   Rarity,
   Realm,
   RealmProgress,
   RecipeHarmonyType,
   RecipeItem,
+  RecipeState,
   Scaling,
   SectState,
   Technique,
@@ -27,32 +35,51 @@ type Absent<T, K extends PropertyKey> = Extract<K, keyof T> extends never
 
 // Removed fields must stay absent, not merely become optional.
 type RemovedUtils = Assert<Absent<ModAPI['utils'], 'tPlural' | 'generateSkipTutorialFlags'>>;
+type RemovedPhysicalStatUtils = Assert<
+  Absent<
+    ModAPI['utils'],
+    | 'eyesToCritChance'
+    | 'eyesToCritDamage'
+    | 'eyesToCritMultiplier'
+    | 'getResistance'
+    | 'getItemEffectiveness'
+    | 'dantianToMaxBarrier'
+  >
+>;
 type RemovedActions = Assert<Absent<ModAPI['actions'], 'addRoom'>>;
 type RemovedBackgrounds = Assert<Absent<ModAPI['gameData']['backgrounds'], 'birth' | 'teen'>>;
 type RemovedScaling = Assert<Absent<Scaling, 'removeEqnForTooltip'>>;
 type RemovedTechnique = Assert<Absent<Technique, 'secondaryType'>>;
 type RemovedBuff = Assert<Absent<Buff, 'secondaryType'>>;
 type RemovedParty = Assert<Absent<CharactersState, 'followSlotMember'>>;
+type RemovedSectFields = Assert<Absent<SectState, 'populationTarget'>>;
 type RemovedCraftingStats = Assert<
   Extract<CraftingStatistic, 'poolCostPercentage' | 'stabilityCostPercentage'> extends never ? true : false
 >;
 type DamageArity = Assert<Parameters<ModAPI['utils']['calculateDamage']>['length'] extends 7 ? true : false>;
 
 /**
- * Compile-only contract for the documented AFNM 0.7.17 surface.
+ * Compile-only contract for the documented AFNM 0.7.23 surface.
  * Not imported by the runtime bundle; calls below never run in the game.
  */
-export function assertModApi0717Surface(
+export function assertModApiSurface(
   api: ModAPI,
   screenApi: ModReduxAPI,
   breakthrough: BreakthroughState,
   entity: CraftingEntity,
+  combatEntity: CombatEntity,
   recipe: RecipeItem,
   realm: Realm,
   realmProgress: RealmProgress,
+  physicalStats: Record<PhysicalStatistic, number>,
+  avatarShader: AvatarEffectShader,
+  combatPayload: CombatState,
+  gameEvent: GameEvent,
   label: string, // Dynamic input keeps compile-only fixtures out of translation extraction.
 ): void {
   const allBuffs: Record<string, Buff> = api.gameData.buffs;
+  const physicalDefs = api.gameData.physicalStats;
+  const forgedDefs = api.gameData.forgedStats;
   api.actions.getCoreFormationAltarStats(breakthrough);
   const statInterceptor: NonNullable<Buff['interceptBuffEffects']>[number] = {
     statFilter: ['power'],
@@ -104,6 +131,7 @@ export function assertModApi0717Surface(
   } satisfies Record<RecipeHarmonyType, boolean>;
 
   const damage: number = api.utils.calculateDamage(100, 10, 0, 0, realm, realmProgress, 0);
+  const critChance: number = api.utils.getPhysicalStatValue('critchance', physicalStats);
   const recipeStats = api.utils.defaultRecipeStats;
   const progress = api.utils.defaultProgressState;
   api.utils.getNextCondition(progress);
@@ -115,12 +143,73 @@ export function assertModApi0717Surface(
   const tooltip = components.tooltips.ItemTooltip;
   const recipeRow = components.recipes.RecipeRow;
   const itemComponent = components.ItemComponent;
+  const inventoryActions = components.InventoryActions;
+  const virtualGrid = components.VirtualInventoryGrid;
+  const flowBinding = components.GameFlowBinding;
   const glyphs = components.childhoodGlyphs;
   const screenComponents: typeof components = screenApi.components;
   const markup: string = api.utils.expandTooltipTemplate('<num>{n}</num>', new Map([['n', '1']]), false);
   api.utils.parseTooltipLine(api.utils.expandTooltipTags(markup));
   screenApi.utils.parseTooltipLine(screenApi.utils.expandTooltipTemplate(markup, new Map()));
   screenApi.utils.expandTooltipTags(markup);
+
+  // 0.7.18 - 0.7.23 UI overrides, inventory flows, forging, theming, and combat simulation
+  const unregisterInventory = api.ui.overrideInventory({
+    contexts: ['player', 'event'],
+    component: () => null,
+  });
+  const unregisterItemAction = api.hooks.onItemAction('pill', (groups, _item) => groups);
+  const unregisterReharmonizeReq = api.hooks.onDeriveEquipmentReharmonizeRequirement(
+    (_base, costItems, resultItem) => ({ costItems, resultItem }),
+  );
+  const unregisterReharmonizeDone = api.hooks.onCompleteEquipmentReharmonize(
+    (_base, costItems, resultItem) => ({ costItems, resultItem }),
+  );
+  const unregisterConsume = api.hooks.onConsumeItem(() => undefined);
+  const unregisterLoad = api.hooks.onGameLoad((s) => s);
+  const unregisterDelete = api.hooks.onDeleteCharacter(() => undefined);
+  const unregisterBeforeStep = api.hooks.onCombatBeforeStep((_step, ctx) => ctx);
+  const unregisterAfterStep = api.hooks.onCombatAfterStep((_step, ctx) => ctx);
+  const unregisterRoundStart = api.hooks.onCombatRoundStart((ctx) => ctx);
+  const unregisterRoundEnd = api.hooks.onCombatRoundEnd((ctx) => ctx);
+
+  api.actions.addAwakening('eyes', physicalDefs.eyes.forging.base);
+  api.actions.overrideForging('eyes', { base: forgedDefs.eyes.base });
+  api.actions.addAvatarShader(label, avatarShader);
+  api.actions.addTranslation('en', {});
+  api.actions.setLanguageFontSize('en', 1);
+  api.actions.addCustomFont(label, label, 'woff2');
+  api.actions.setCustomFontFamily(label);
+  api.actions.addThemeOverride({});
+
+  const combatStateNow: CurrentCombatState | undefined = api.combat?.getCombatState();
+  const inCombat: boolean = api.combat?.isInCombat() ?? false;
+  const combatLog = api.combat?.getCombatLog() ?? [];
+
+  const simInitial = api.utils.initCombat(combatPayload, {}, []);
+  const simRound = api.utils.beginRound(simInitial);
+  const simStep = api.utils.advanceRound(simRound);
+  const simBurst = api.utils.advanceRoundBurst(simStep);
+  const simClone = api.utils.cloneCombatState(simBurst);
+  api.utils.dropRenderOutput(simClone);
+  api.utils.withAssessmentObserver(
+    () => undefined,
+    () => 0,
+  );
+  const state = api.getGameStateSnapshot();
+  api.utils.initialisePlayerCombatEquipment(state.player.player, combatEntity, simClone);
+  api.utils.updatePlayerStanceFromRule(state.player.player, combatEntity, simClone);
+
+  const itemActions = screenApi.useItemActions({ name: label, stacks: 1 });
+  const itemKey: string = screenApi.actions.getItemKey({ name: label, stacks: 1 });
+  screenApi.actions.toggleFavoriteItem(itemKey);
+  const inspected: boolean = screenApi.actions.inspectItem({ name: label, stacks: 1 });
+  screenApi.actions.advanceTutorial();
+  const started: boolean = screenApi.actions.startEvent(gameEvent);
+  const usable = screenApi.utils.isUsableItem;
+  const catMatch = screenApi.utils.matchesInventoryCategory;
+  const searchMatch = screenApi.utils.matchesInventorySearch;
+  const selFlow = screenApi.utils.itemSelectionFlow([]);
 
   const changes: Record<Rarity, number> = {
     mundane: 1, qitouched: 2, empowered: 3, resplendent: 4, incandescent: 5, transcendent: 6,
@@ -164,12 +253,27 @@ export function assertModApi0717Surface(
   utils.createCraftingCostUpgradeMap('cost', 'empowered', label, -3);
   utils.createCraftingMaxIncreaseUpgradeMap('max', 'empowered', [label], 3);
 
-  const state = api.getGameStateSnapshot();
   const sect: SectState = state.sect;
+  const archive: string[] | undefined = sect.populationEventArchive;
+  const battles = state.battles;
+  const monthSummaries = state.month.summaries;
+  const combatBias = state.gameData.combatUsageBias;
+  const attunements: InventoryItemState['attunements'] = state.inventory.items[0]?.attunements;
+  const corruption: InventoryItemState['corruption'] = state.inventory.items[0]?.corruption;
+  const savedProd: RecipeState['savedProduction'] = state.inventory.recipes[0]?.savedProduction;
+  const extraFlames = state.player.player.extraFlames;
   const bracket: Pick<typeof state.tournament, 'tournamentId' | 'seed' | 'fighterHealth' | 'tournamentBuffs' | 'craftChallenge'> = state.tournament;
   const historyText: HistoryItem['text'] = utils.tr(label);
   utils.t(historyText);
 
-  void [statInterceptor, backgroundTreasures, vfx, tournaments, scaling, costs, harmonies,
-    damage, tooltip, recipeRow, itemComponent, glyphs, screenComponents, sect, bracket];
+  void [
+    statInterceptor, backgroundTreasures, vfx, tournaments, scaling, costs, harmonies,
+    damage, critChance, tooltip, recipeRow, itemComponent, inventoryActions, virtualGrid,
+    flowBinding, glyphs, screenComponents, unregisterInventory, unregisterItemAction,
+    unregisterReharmonizeReq, unregisterReharmonizeDone, unregisterConsume, unregisterLoad,
+    unregisterDelete, unregisterBeforeStep, unregisterAfterStep, unregisterRoundStart,
+    unregisterRoundEnd, combatStateNow, inCombat, combatLog, itemActions, inspected,
+    started, usable, catMatch, searchMatch, selFlow, sect, archive, battles,
+    monthSummaries, combatBias, attunements, corruption, savedProd, extraFlames, bracket,
+  ];
 }

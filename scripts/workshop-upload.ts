@@ -2,6 +2,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { markdownToBbcode } from './markdown-to-bbcode';
 
+const VALID_VISIBILITY = ['public', 'friends', 'private', 'unlisted'] as const;
+type WorkshopVisibility = (typeof VALID_VISIBILITY)[number];
+
 type CliArgs = {
   changeNote?: string;
   workshopId?: string;
@@ -10,7 +13,7 @@ type CliArgs = {
   title?: string;
   description?: string;
   tags?: string;
-  visibility?: 'public' | 'friends' | 'private' | 'unlisted';
+  visibility?: WorkshopVisibility;
   skipBuild: boolean;
   skipUploaderPrepare: boolean;
   openWorkshopPage: boolean;
@@ -26,7 +29,7 @@ type PackageJson = {
     title?: string;
     description?: string;
     tags?: string[];
-    visibility?: 'public' | 'friends' | 'private' | 'unlisted';
+    visibility?: WorkshopVisibility;
     previewImagePath?: string;
   };
 };
@@ -130,10 +133,17 @@ function parseArgs(argv: string[], packageJson: PackageJson, repoRoot: string): 
         parsed.tags = consumeValue(argv, index, arg);
         index += 1;
         break;
-      case '--visibility':
-        parsed.visibility = consumeValue(argv, index, arg) as CliArgs['visibility'];
+      case '--visibility': {
+        const value = consumeValue(argv, index, arg);
+        if (!VALID_VISIBILITY.includes(value as WorkshopVisibility)) {
+          throw new Error(
+            `Invalid --visibility "${value}". Expected one of: ${VALID_VISIBILITY.join(', ')}`,
+          );
+        }
+        parsed.visibility = value as WorkshopVisibility;
         index += 1;
         break;
+      }
       case '--preview':
         parsed.previewImagePath = path.resolve(consumeValue(argv, index, arg));
         index += 1;

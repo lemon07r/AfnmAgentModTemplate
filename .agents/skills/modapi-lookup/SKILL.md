@@ -1,47 +1,34 @@
 ---
 name: modapi-lookup
-description: Reference for AFNM ModAPI hooks, actions, and utilities. Activate when writing hook registrations, using content registration functions, accessing game data, or implementing registerOptionsUI, injectUI, or addScreen.
+description: Reference for AFNM ModAPI hooks, actions, UI overrides, and utilities. Activate when writing hook registrations, using content registration functions, accessing game data, or implementing registerOptionsUI, injectUI, overrideInventory, addTab, or addScreen.
 ---
 
 # Skill: ModAPI Lookup
 
-When working with AFNM ModAPI hooks, actions, or utilities, consult `docs/reference/MODAPI_QUICK_REFERENCE.md` before searching external sources or guessing signatures.
+Consult `docs/reference/MODAPI_QUICK_REFERENCE.md` and `node_modules/afnm-types/dist/mod.d.ts` before guessing signatures.
 
-## When to activate
+## When to Activate
 
 - Writing or modifying hook registrations (`window.modAPI.hooks.*`)
-- Using content registration functions (`window.modAPI.actions.*`)
-- Using utility functions (`window.modAPI.utils.*`)
+- Using content/UI registration (`window.modAPI.actions.*`, `window.modAPI.ui.*`)
+- Using utility or combat-simulation helpers (`window.modAPI.utils.*`, `window.modAPI.combat.*`)
 - Accessing game data collections (`window.modAPI.gameData.*`)
-- Implementing `registerOptionsUI`, `injectUI`, or `addScreen`
+- Implementing `registerOptionsUI`, `injectUI`, `overrideInventory`, `addTab`, or `addScreen`
 
-## Workflow
+## Verification Workflow
 
-1. Open `docs/reference/MODAPI_QUICK_REFERENCE.md` for the compact cheat sheet
-2. Open `docs/reference/AFNM_MODDING.md` for the fallback ladder and practical patterns
-3. If the method isn't documented, use `bun run runtime:grep -- "<method-name>"` to verify it exists in the shipped runtime
-4. For full upstream documentation, see https://lyeeedar.github.io/AfnmExampleMod/
+1. Check `docs/reference/MODAPI_QUICK_REFERENCE.md` for the cheat sheet and hook classification.
+2. Check `docs/reference/AFNM_MODDING.md` for the ModAPI-first fallback ladder and known API gaps.
+3. Inspect the exact TypeScript signature in `node_modules/afnm-types/dist/mod.d.ts` (upstream JSDoc `@example` blocks can occasionally lag behind the actual `.d.ts` types).
+4. If an API is new or behaves unexpectedly, verify it in the shipped bundle with `bun run runtime:grep -- "<symbol>"`.
+5. For upstream content examples, see <https://lyeeedar.github.io/AfnmExampleMod/>.
 
-## Guidelines
+## Key Decision Points (AFNM 0.7.23)
 
-- Use optional chaining when calling ModAPI methods (see `typescript-afnm` skill for patterns)
-- Understand the hook classification before using it — see `MODAPI_QUICK_REFERENCE.md` for the full table (observation, mutation, completion, equipment, dangerous)
-- Equipment upgrade/reforge hooks (`onDerive*Requirement`, `onComplete*`) allow overriding costs and result items — return `{ costItems?, resultItem? }` or `undefined`
-- `onModifyRecipeIngredients` runs before `onDeriveRecipeDifficulty` — use it to alter recipe ingredients dynamically
-- For keybinding registration, use `actions.registerKeybinding()`; `action` accepts plain strings (no cast needed)
-- Use `utils.getRegisteredKeybindValue(action)` to read the current bound key at runtime
-- Toast notifications are on `window.modAPI.utils.showToast()`, not the screen API
-- Tooltip utilities and components are on both root `ModAPI` and screen-context `ModReduxAPI`; `components.tooltips` and `components.recipes` expose the built-in variants
-- `utils.getHasSaveLoaded()` — check if a save is loaded (on `window.modAPI.utils`)
-- `api.useGameSettings()` — access game settings with getters/setters in screen contexts
-- `actions.triggerUIReset()` forces a full component remount
-- `gameData.buffs` is the complete combat-buff registry; `techniqueBuffs` is
-  only the school-focused subset
-- Combat `interceptBuffEffects` entries can use `buff`, `statFilter`, or both
-  (OR matching)
-- `actions.getCoreFormationAltarStats(breakthrough)` aggregates every beaten
-  Core Formation altar for modded golden-core `dynamicStats`
-- `hooks.onNewGame(intent => modifiedIntent)` — override new game parameters (items, flags, money, player, etc.)
-- `onReduxActionPayload` now receives `stateBefore` as 3rd parameter
-- `injectUI` uses a `placement` parameter such as `'appendChild'`, `'prependChild'`, `'before'`, `'after'`, or `'overlay'`; verify selectors after the 0.7.17 controller/DOM changes
-- Prefer the official API fallback order from `AGENTS.md` § Modding Rules
+- **Always use optional chaining** on `window.modAPI` access (see `typescript-afnm`).
+- **Inventory customization**: prefer `modAPI.ui.overrideInventory` (replaces Spatial Ring contents while keeping dialog controls + error-boundary fallback) and `modAPI.hooks.onItemAction(kind, interceptor)` over brittle DOM injection.
+- **Built-in dialog tabs**: use `actions.addTab(slot, config)` for journal, techniques, inventory, or options before building custom screens.
+- **Physical stats**: use `utils.getPhysicalStatValue(effect, stats, forged?)` with `gameData.physicalStats` / `gameData.forgedStats`; legacy helpers (`eyesToCritChance`, `dantianToMaxBarrier`, `getResistance`, `getItemEffectiveness`) were removed in 0.7.20.
+- **Headless combat simulation**: `utils.initCombat`, `beginRound`, `advanceRound`, `advanceRoundBurst`, `cloneCombatState`, `withAssessmentObserver` let advisors/simulators run exact combat math without mutating live Redux state.
+- **Reducer hooks (`onReduxAction`, `onReduxActionPayload`)**: high-risk because they run inside the Redux reducer path; prefer `subscribe()` for observation.
+- **Context split**: `showToast`, `makeSave`, `loadSave`, `listSaves`, `getHasSaveLoaded` live on `window.modAPI.utils`; `useItemActions`, `setModData`, `startEvent`, `executeCraftingTechnique`, `previewCraftingTechnique`, `useGameSettings` live on screen/options `ModReduxAPI` (`api`).

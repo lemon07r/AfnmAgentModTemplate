@@ -1,1 +1,7 @@
-{}
+{
+  "entries": {},
+  "format": "afnm-translations",
+  "maxFileBytes": 1048576,
+  "partitioning": "group-hash-8-v1",
+  "version": 2
+}

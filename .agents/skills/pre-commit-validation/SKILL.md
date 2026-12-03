@@ -1,38 +1,33 @@
 ---
 name: pre-commit-validation
-description: Run verification commands before claiming work is complete. Activate before committing code changes, before claiming a task is done, or before creating a release to ensure type safety and build success.
+description: Run verification commands before claiming work is complete. Activate before committing code changes, before claiming a task is done, or before creating a release to ensure type safety, tests, build, and runtime parity.
 ---
 
 # Skill: Pre-Commit Validation
 
 Run actual verification commands before claiming work is complete. Evidence before claims, always.
 
-## When to activate
+## When to Activate
 
-- Before committing code changes
-- Before claiming a task is done
-- Before creating a release
-- After implementing any new feature or fix
+- Before committing code changes or claiming a task is done
+- Before creating a Workshop or GitHub release
+- After modifying docs, skills, scripts, or mod source
 
 ## Workflow
 
 ```bash
-# Minimum validation before any commit:
-bun run typecheck
-bun run build
+# Fast inner-loop check before committing:
+bun run typecheck && bun run test && bun run build && bun run package:validate
 
-# Full validation before release or major changes:
-bun run release:validate    # runs typecheck + build + runtime:oracle
+# Full release gate (adds runtime:oracle + generated-project scaffold:smoke):
+TMPDIR="$HOME/.local/tmp" bun run release:validate
 
-# If the mod uses hooks, verify they still exist:
-bun run runtime:grep -- "<hook-names-you-use>"
+# If your mod relies on specific ModAPI hooks or game symbols, verify them too:
+bun run runtime:grep -- "<hook-or-symbol-pattern>"
 ```
 
-## Guidelines
+## Rules
 
-- Confirm code typechecks with `bun run typecheck` before committing.
-- Confirm the build succeeds with `bun run build` before claiming it works.
-- Include the oracle check before releases — runtime behavior is the authority.
-- If any verification step fails, fix the issue before proceeding.
-- Check `git diff` for secrets, API keys, or sensitive data before committing.
-- Follow commit conventions from the `conventional-git` skill.
+- Do not report checks as passing unless you ran them after your final edit and saw exit code 0.
+- Check `git status` and `git diff` for unintended files, `settings.json`, secrets, or `.vera/` artifacts before committing.
+- Follow `conventional-git` for commit messages and tags.

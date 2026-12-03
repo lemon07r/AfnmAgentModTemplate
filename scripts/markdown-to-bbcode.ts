@@ -13,6 +13,14 @@
 // ---------------------------------------------------------------------------
 
 function convertInline(text: string): string {
+  // Protect inline code spans before links, emphasis, or strikethrough run
+  const codeSpans: string[] = [];
+  text = text.replace(/`([^`]+)`/g, (_match: string, code: string) => {
+    const token = `\u0000CODE${codeSpans.length}\u0000`;
+    codeSpans.push(`[code]${code}[/code]`);
+    return token;
+  });
+
   // Images: absolute URLs → [img], relative/local → alt text only
   text = text.replace(
     /!\[([^\]]*)\]\(([^)]+)\)/g,
@@ -25,9 +33,6 @@ function convertInline(text: string): string {
     /\[([^\]]+)\]\(([^)]+)\)/g,
     '[url=$2]$1[/url]',
   );
-
-  // Inline code (before bold/italic so backtick content is protected)
-  text = text.replace(/`([^`]+)`/g, '[code]$1[/code]');
 
   // Bold + italic (*** or ___ with word boundaries)
   text = text.replace(/\*{3}(.+?)\*{3}/g, '[b][i]$1[/i][/b]');
@@ -42,6 +47,9 @@ function convertInline(text: string): string {
 
   // Strikethrough
   text = text.replace(/~~(.+?)~~/g, '[strike]$1[/strike]');
+
+  // Restore inline code spans
+  text = text.replace(/\u0000CODE(\d+)\u0000/g, (_match: string, idx: string) => codeSpans[Number(idx)]);
 
   return text;
 }

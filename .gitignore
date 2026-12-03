@@ -9,6 +9,7 @@ settings.json
 .env.*
 !.env.example
 .vera/
+.vera.lock
 .agent/
 .claude/
 .factory/

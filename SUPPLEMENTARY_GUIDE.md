@@ -1,303 +1,131 @@
 # Supplementary Guide: AFNM Mod Patterns That Matter
 
-This is the guide for the parts that do not fit cleanly into the upstream example repo.
+Distilled patterns and pitfalls from shipping real AFNM mods (`AFNM-CraftBuddy`, `Lucky All Around`, `ElderGPT Spirit Ring`).
 
-It distills the patterns learned while shipping:
-
-- `AFNM-CraftBuddy`
-- `Lucky All Around`
-- `ElderGPT Spirit Ring`
-
-Targets `afnm-types@0.7.17`; the installed-runtime oracle is checked against AFNM
-`0.7.17-d8ae6ce`. Use the declarations for API shapes and the oracle for runtime
-behavior.
+Targets `afnm-types@0.7.23` and AFNM `0.7.23-c7ce6be`. Use `node_modules/afnm-types/dist/*.d.ts` for API shapes and `bun run runtime:oracle` / `bun run runtime:grep` for runtime behavior.
 
 ## 1. Pick The Right Mod Shape First
 
-Start with the mod category, not code. This determines which parts of the ModAPI you lean on and how to structure the project. For method signatures referenced below, see `docs/reference/MODAPI_QUICK_REFERENCE.md`.
+Start with the mod category; this determines which part of `ModAPI` you lean on. See `docs/reference/MODAPI_QUICK_REFERENCE.md` for exact signatures.
 
 ### Content addition
-
-The most common mod type. You add new items, characters, locations, quests, events, recipes, enemies, or crafting techniques to the game world.
-
-Default stack:
-
+Add items, characters, locations, quests, events, recipes, enemies, or crafting techniques:
 - `actions.addItem()`, `actions.addLocation()`, `actions.addQuest()`, etc.
-- `actions.addItemToShop()`, `actions.addToSectShop()`, `actions.linkLocations()`, `actions.addEventsToLocation()` for integration
-- asset imports for icons and backgrounds
-- event step definitions for narrative
-
-Use the upstream [AfnmExampleMod docs](https://lyeeedar.github.io/AfnmExampleMod/) as the primary content reference for this shape.
+- `actions.addItemToShop()`, `actions.addToSectShop()`, `actions.linkLocations()`, `actions.addEventsToLocation()`
+- `actions.addAwakening()` / `actions.overrideForging()` for Body Forging / Meridian Opening content
+- Upstream [AfnmExampleMod docs](https://lyeeedar.github.io/AfnmExampleMod/) for content definitions
 
 ### Narrative / story
-
-Quest chains, branching event sequences, calendar events, triggered events, and companion interactions. A specialization of content addition focused on event flow rather than items.
-
-Default stack:
-
 - `actions.addQuest()`, `actions.addCalendarEvent()`, `actions.addTriggeredEvent()`
-- event step arrays with `kind: 'text'`, `kind: 'choice'`, `kind: 'speech'`, etc.
-- `utils.createQuestionAnswerList()` for branching dialogue
-- flags for tracking quest progress and branching state
+- Event step arrays (`kind: 'text'`, `'choice'`, `'speech'`, etc.) and `utils.createQuestionAnswerList()`
+- Numeric flags for quest progress and branching state
 
 ### Quality-of-life / UI tool
-
-Custom screens, stat viewers, inventory helpers, map tools, crafting assistants, or any mod that adds a new interface.
-
-Default stack:
-
+- `modAPI.ui.overrideInventory(...)` + `hooks.onItemAction(...)` + `api.useItemActions(item)` / `InventoryActions` / `VirtualInventoryGrid` / `GameFlowBinding` for Spatial Ring extensions
+- `actions.addTab()` for built-in dialog tabs (`journal`, `techniques`, `inventory`, `options`)
 - `actions.addScreen()` for full-page interfaces
-- `injectUI()` for small affordances in existing dialogs (with screen sub-slots like `'combat-topBarPlayerInfo'`, `'crafting-craftingScreen'`, `'stoneCutting-jadeCuttingScreen'`)
-- `useSelector()`, `useGameFlags()`, and `useGameSettings()` inside screen components
-- `useKeybinding()` for keyboard shortcuts in screen contexts
-- `utils.getHasSaveLoaded()` to gate save-specific UI
-- `actions.triggerUIReset()` for full component remount
-- `registerKeybinding()` for global mod hotkeys
-- `GameTooltip`, `GameTooltipBox`, `TooltipLine` for formatted tooltip displays
-- `utils.showToast()` for transient notifications
-- persistent overlay mounted to `document.body` if the UI must survive screen transitions
-- `actions.setModData()` for persistent mod state in save files
+- `injectUI()` for small affordances in existing dialogs or screen sub-slots
+- `useSelector()`, `useGameFlags()`, `useGameSettings()`, `useKeybinding()`, `utils.getHasSaveLoaded()`
+- `actions.setModData()` for save-scoped state; persistent `document.body` overlay only if UI must survive screen transitions
 
-### Gameplay modifier
-
-Changes probabilities, rewards, event pools, stat math, difficulty, or any settings-driven behavior without adding new content.
-
-Default stack:
-
-- mutation hooks (`onCalculateDamage`, `onBeforeCombat`, `onBeforeCraft`, `onModifyRecipeIngredients`, `onDeriveRecipeDifficulty`, `onEventDropItem`, `onGenerateExploreEvents`, `onCreatePlayerCombatEntity`, `onCreatePlayerCraftingEntity`)
-- equipment hooks (`onDeriveEquipmentUpgradeRequirement`, `onCompleteEquipmentUpgrade`, `onDeriveEquipmentReforgeRequirement`, `onCompleteEquipmentReforge`) for overriding upgrade/reforge costs and results
-- numeric global flags for settings
-- `registerOptionsUI()` for a settings panel
-- `registerKeybinding()` for mod hotkeys
-- `utils.showToast()` for user feedback
-- minimal or no custom UI beyond settings
-
-### Overhaul / rebalance
-
-Wholesale changes to game balance — enemy stats, crafting difficulty, damage formulas, reward scaling. A larger-scale version of gameplay modifier.
-
-Default stack:
-
-- `onCreateEnemyCombatEntity` for enemy stat changes
-- `onCreatePlayerCombatEntity` for player combat stat changes
-- `onCreatePlayerCraftingEntity` for player crafting stat changes
-- `onCalculateDamage` for damage formula changes
-- `onBeforeCraft` for pre-craft recipe/stat/entity modifications
-- `onModifyRecipeIngredients` for dynamic ingredient alteration (runs before `onDeriveRecipeDifficulty`)
-- `onDeriveRecipeDifficulty` for crafting rebalancing
-- `onDeriveEquipmentUpgradeRequirement` / `onCompleteEquipmentUpgrade` for upgrade cost/result changes
-- `onDeriveEquipmentReforgeRequirement` / `onCompleteEquipmentReforge` for reforge cost/result changes
-- `onBeforeCombat` for encounter composition changes
-- `onReduxAction` only as a last resort (runs inside reducer)
+### Gameplay modifier / overhaul
+- Mutation hooks (`onCalculateDamage`, `onBeforeCombat`, `onBeforeCraft`, `onModifyRecipeIngredients`, `onDeriveRecipeDifficulty`, `onEventDropItem`, `onGenerateExploreEvents`, `onCreatePlayerCombatEntity`, `onCreatePlayerCraftingEntity`, `onCreateEnemyCombatEntity`)
+- Equipment hooks (`onDeriveEquipmentUpgradeRequirement`, `onCompleteEquipmentUpgrade`, `onDeriveEquipmentReforgeRequirement`, `onCompleteEquipmentReforge`, `onDeriveEquipmentReharmonizeRequirement`, `onCompleteEquipmentReharmonize`)
+- Numeric global flags + `registerOptionsUI()` + `registerKeybinding()` + `utils.showToast()`
+- `onReduxAction` / `onReduxActionPayload` only as a last resort (runs inside reducer)
 
 ### Cosmetic / personalization
-
-Player sprites, alternative starts, childhood backgrounds, starting treasures, music, sound effects, and combat VFX.
-
-Default stack:
-
-- `actions.addPlayerSprite()`, `actions.addAlternativeStart()`
-- `actions.addChildBackground(background, glyph?)`, `actions.addStartingTreasure()`
-- `actions.addMusic()`, `actions.addSfx()`, `actions.addCombatVfx()`
+- `actions.addPlayerSprite()`, `actions.addAlternativeStart()`, `actions.addChildBackground(background, glyph?)`, `actions.addStartingTreasure()`
+- `actions.addMusic()`, `actions.addSfx()`, `actions.addCombatVfx()`, `actions.addAvatarShader()`, `actions.addCustomFont()`, `actions.addThemeOverride()`
 - Birth/teen background registration is deprecated; prefer childhoods and treasures
 
-### Read-only advisor or overlay
-
-Explains, visualizes, or recommends without mutating gameplay. Observes game state and presents information.
-
-Default stack:
-
+### Read-only advisor or combat/crafting simulator
 - `getGameStateSnapshot()` + `subscribe()` for reactive state
-- `injectUI()` for contextual entry points
-- persistent overlay if the UI must survive screen transitions
-- no mutation hooks — observation only
-
-### Search / simulation / optimizer
-
-Predicts future turns, compares possible lines, or automates decision-making.
-
-Default stack:
-
-- strict separation between live game integration and pure simulation logic
-- authoritative local math for hypothetical future-state evaluation
-- replayable test fixtures for validation
-
-### Combining shapes
-
-Most real mods combine multiple shapes. Pick a primary shape to determine your project structure, then layer in secondary shapes as needed.
-
-Common combinations:
-
-- **Content + Narrative**: Items, locations, and quest chains. The most natural combination.
-- **Gameplay modifier + UI tool**: Change probabilities/stats AND provide a settings panel to configure them.
-- **Advisor + UI tool**: Read-only state observation with a persistent overlay AND injected entry points in specific dialogs.
-- **Content + Gameplay modifier**: Add new items/events AND modify existing game behavior through hooks.
-- **Overhaul + Content**: Rebalance existing systems AND add new content designed for the new balance.
-
-When combining, keep each concern in its own module. E.g., hooks in one file, UI in another, content registration in a third. The template’s `src/modContent/` is the integration point — it wires the pieces together.
-
-If your mod doesn’t fit any single shape, start with whichever shape covers your primary feature, then add from others as needed.
+- Headless combat simulation utils (`utils.initCombat`, `beginRound`, `advanceRound`, `advanceRoundBurst`, `cloneCombatState`, `withAssessmentObserver`) for exact combat evaluation without mutating Redux
+- Strict separation between live game integration (`src/modContent/`) and pure simulation/config logic so `bun test` can run replayable fixtures without a game client
 
 ## 2. ModAPI-First Means More Than “Use The API When Convenient”
 
-Follow the fallback ladder in `AGENTS.md` § Modding Rules deliberately. Practical consequences:
-
+Follow the fallback ladder in `docs/reference/AFNM_MODDING.md`:
 - Avoid polling with `setInterval` when `subscribe()` suffices
-- Avoid scraping English UI copy when the snapshot already contains the state
+- Avoid scraping English UI copy when `getGameStateSnapshot()` already has the state
 - Avoid mutating `window.gameStore`
-- Avoid reaching for a body-mounted overlay when a small injected affordance solves the problem
+- Prefer `modAPI.ui.overrideInventory`, `actions.addTab`, or `injectUI` before mounting a global overlay
 
 ## 3. Important Runtime Truths
 
-### `onGenerateExploreEvents` is earlier than it looks
+### `onGenerateExploreEvents` is pre-expansion AND has an empty-ballot fallback
+- The hook fires before the game expands weighted explore candidates into repeated `{ index, event }` entries.
+- Repeat-penalty bookkeeping (`currentLocationLastEvent`, `currentLocationLastEventCount`) is keyed by expanded weighted index, so duplicating events inside the hook alters repeat semantics.
+- If repeat-penalty filtering eliminates every candidate (e.g. single-event pool + `Force` mode lowering a weight to `0`), AFNM runs a second pass on un-penalized candidates; ensure your hook passes fallback candidates through cleanly when `nativeCount` drops to `0`.
 
-The hook fires before the game expands weighted explore candidates into repeated `{ index, event }` entries.
+### `onReduxAction` and `onReduxActionPayload` run inside the reducer
+Keep them fast, deterministic, and side-effect-free (no network, no UI, no store dispatch). Use `onReduxActionPayload` to alter/drop payloads (`null` drops the action) and `onReduxAction` for post-reducer state adjustments. Prefer `subscribe()` for observation.
 
-That matters because repeat-penalty bookkeeping is keyed by the expanded weighted index:
+### Physical stats and Body Forging (0.7.20+)
+- `eyesToCritChance`, `eyesToCritDamage`, `eyesToCritMultiplier`, `getResistance`, `getItemEffectiveness`, and `dantianToMaxBarrier` were removed in 0.7.20.
+- Use `utils.getPhysicalStatValue(effect, stats, forged?)` with `gameData.physicalStats` and `gameData.forgedStats`.
+- Player forging state lives at `breakthrough.bodyForging?.forging?.forgedStats` and Meridian awakenings at `breakthrough.greaterMeridianOpening?.opened`.
 
-- `currentLocationLastEvent`
-- `currentLocationLastEventCount`
+### Equipment, attunements, corruption, and flames
+- Resolve `ItemDesc` via `utils.getFullItem(desc)` so enchantments, `harmonyAugment`, `attunements`, and `corruption` are applied.
+- When `desc.corruption === null`, treat corruption as explicitly stripped even in fallback paths where `getFullItem()` is unavailable.
+- Equipped flames: read `player.extraFlames` alongside legacy `player.supportFlame`.
 
-If you duplicate events inside the hook, you change repeat semantics. Lucky All Around therefore uses the hook only to arm a narrowly scoped weighted-slot patch.
+### Current combat buff timing & interceptors
+- Author new buffs with explicit timing fields: `beforeTechniqueEffects`, `afterTechniqueEffects`, `onStackGainEffects`, `onRoundEffects`, `onRoundStartEffects`, `onCombatStartEffects` (not legacy `onTechniqueEffects` + `afterTechnique`).
+- `interceptBuffEffects` matches `buff`, `statFilter` (combat stat categories), or either (OR semantics).
+- Inspect `gameData.buffs` for the full registry rather than the school-focused `techniqueBuffs` subset.
+- Modded golden-core breakthroughs should call `actions.getCoreFormationAltarStats(breakthrough)` from `dynamicStats`.
 
-### `onReduxAction` and `onReduxActionPayload` are powerful and dangerous
-
-They run inside the reducer path.
-
-That means:
-
-- keep them fast
-- keep them deterministic
-- avoid side effects
-- avoid network requests
-- avoid UI work
-
-Use `onReduxActionPayload` only when you need to modify or drop an action before the reducer sees it. Use `onReduxAction` only when you need post-reducer state interception. If `subscribe()` can solve the problem, prefer that.
-
-### Current combat buff timing
-
-New combat buffs should use the explicit timing fields:
-
-- `beforeTechniqueEffects`
-- `afterTechniqueEffects`
-- `onStackGainEffects`
-- `onRoundEffects`
-- `onRoundStartEffects`
-- `onCombatStartEffects`
-
-Do not author new buffs with the legacy `onTechniqueEffects` +
-`afterTechnique` shape. All six timing fields listed above are confirmed in the
-0.7.17 runtime and types.
-
-Buff interceptors can target a named `buff`, a `statFilter` array, or either.
-Stat filters match non-zero incoming buff contributions for any listed combat
-stat. Use `gameData.buffs` when a mod needs to inspect the complete combat-buff
-registry rather than the school-focused `techniqueBuffs` subset.
-
-For modded golden-core breakthroughs, call
-`actions.getCoreFormationAltarStats(breakthrough)` from `dynamicStats`. This
-keeps their combat and crafting rewards aligned with every beaten altar,
-including registered mod locations.
-
-### Networking is no longer the blocker
-
-The installed `0.7.17` main bundle has no CSP restriction on external requests;
-normal `fetch()` needs no CSP workaround. The real risks are:
-
-- offline players
-- CORS/server policy on the target service
-- hanging requests
-- uncaught failures inside hot paths
-
-Treat remote calls as optional inputs, not required runtime dependencies.
+### Networking
+AFNM `0.7.x` has no CSP block on external requests; `fetch()` works normally. Still guard against offline players, CORS, timeouts, and hot-path exceptions.
 
 ## 4. Settings And UI Patterns
 
-### Use numeric global flags for cross-save settings
+### Numeric global flags for cross-save settings
+- Read defaults from `getGlobalFlags()` (normalize missing/legacy values on startup)
+- Write numbers with `setGlobalFlag(key, value)` (booleans as `0` / `1`)
+- Render settings via `registerOptionsUI(...)`
 
-This is the clean default for mod configuration.
-
-Why:
-
-- the storage already exists
-- the values are available inside game flags
-- the settings survive reloads and save switches
-
-Pattern:
-
-- read defaults from `getGlobalFlags()`
-- normalize missing or legacy values on startup
-- write numbers with `setGlobalFlag(...)`
-- render the settings panel through `registerOptionsUI(...)`
-
-### Choose `injectUI()` or a persistent overlay intentionally
-
-Use `injectUI()` when:
-
-- the action belongs to one dialog or screen
-- you need a lightweight CTA, button, or readout
-- the game already has a natural host slot
-
-Recheck selectors in the current client: 0.7.17 added controller support and
-changed the DOM, so older injection examples are not compatibility guarantees.
-
-Use a persistent overlay when:
-
-- the affordance must survive location, combat, event, and crafting transitions
-- the user needs ongoing access from anywhere
-- slot-by-slot injection would become a maintenance tax
-
-Spirit Ring uses both: a body-mounted chat overlay plus injected entry points.
+### Choose the right UI surface
+- Use `modAPI.ui.overrideInventory` + `hooks.onItemAction` for Spatial Ring customization.
+- Use `actions.addTab` for built-in dialog tabs.
+- Use `injectUI` for dialog/screen-local affordances; always verify selectors against the current client (`0.7.17+` controller support changed DOM structure).
+- Use a body-mounted overlay only when the UI must survive location, combat, event, and crafting transitions.
 
 ## 5. Crafting / Simulation Lessons Worth Preserving
 
-These matter even if your new mod is not CraftBuddy-sized, because they explain where naive parity attempts drift.
-
-- `CraftingTechnique.name` is a stable, non-localized identifier. It matches `KnownCraftingTechnique.technique` and `modAPI.gameData.craftingTechniques`.
-- `modAPI.utils.evaluateScaling(...)` is useful, but not trustworthy as the optimizer authority for hypothetical future-state simulation. Keep local evaluation authoritative when future-state variables differ from the live runtime.
-- Runtime-shaped percent buffs on crafting stats scale the pre-craft base stat. Flat in-craft bonuses are additive and are not multiplied by those percent buffs.
-- Max-pool buffs affect both `% of max pool` restores and the effective clamp cap.
-- Static `poolcost`, `stabilitycost`, and `successchance` masteries are already baked into live techniques; double-applying them is a real bug.
-- `noQiCost` is a real field in current runtime payloads.
-- `craftingTeamUpOverride` companion buffs also matter in current payloads.
-- Use the four cost reduction/penalty stat keys listed in the quick reference;
-  do not confuse them with the harmony cost-multiplier callbacks.
-
-Harmony-specific notes:
-
-- Harmony is player-selected for sublime crafts. Never infer it from item kind;
-  read `recipeStats.harmonyType`.
-- Resolve equipped descriptors with `utils.getFullItem()` so enchantments and
-  `harmonyAugment` bonuses are applied.
-- Inscribed Patterns has a catastrophic stack-halving penalty on invalid-color actions.
-- Spiritual Resonance can retarget after a repeated new-color streak; the state machine is not just “current color plus progress”.
+- `CraftingTechnique.name` is a stable, non-localized identifier matching `KnownCraftingTechnique.technique` and `gameData.craftingTechniques`.
+- `utils.evaluateScaling(...)` is useful for display, not as the optimizer authority for hypothetical future-state simulation.
+- Percent buffs scale pre-craft base stats; flat in-craft bonuses are additive and not multiplied by percent buffs.
+- Max-pool buffs affect both `% of max pool` restores and the clamp cap.
+- Static `poolcost`, `stabilitycost`, and `successchance` masteries are already baked into live techniques; do not double-apply them.
+- `noQiCost` and `craftingTeamUpOverride` companion buffs are live runtime fields.
+- Harmony is player-selected for sublime crafts (`recipeStats.harmonyType`); never infer it from item kind.
+- Inscribed Patterns halves stacks on invalid-color actions; Spiritual Resonance can retarget after a repeated new-color streak.
 
 ## 6. Anti-Patterns To Avoid
 
-- broad global monkeypatches when a narrow scoped patch will do
-- DOM click listeners for behavior that already has a ModAPI hook
+- Top-level `MOD_METADATA` / `window` / `document` reads that crash `afnm-extract-translations` Pass 6 under Node
+- Broad global monkeypatches when a narrow scoped patch or ModAPI hook exists
+- DOM click listeners where `onItemAction`, `overrideInventory`, or a hook already exists
 - English-only text parsing as the primary state source
-- simulation logic that depends on live mutable runtime state
-- shipping a template that cannot build as cloned
-- telling future agents to use a toolchain that the repo does not actually use
+- Simulation logic coupled to live mutable runtime state (blocks `bun test`)
+- Telling agents to use `npm` when the repo uses `bun`
 
 ## 7. Translation Support
 
-AFNM supports mod translations via JSON files in a `translations/` directory inside the mod zip.
-
-- Place translation files as `translations/<locale>.json` (e.g., `en.json`, `zh.json`)
-- Run `bun run build` so `afnm-extract-translations` refreshes extracted keys before webpack
-- The template's `copy-translations.js` stages locale JSON files into the build output before zipping and skips the generated `template.json`
-- Use the `modAPI.utils` text formatting helpers (`loc()`, `itm()`, `char()`, etc.) for styled text — these work with the game's localization system
-- For simple mods, a `template.json` showing the key format is enough to get started
+- Place locale files at `translations/<locale>.json` (e.g. `en.json`, `zh.json`).
+- `bun run build` runs `afnm-extract-translations` before webpack (generating `translations/template.json` and `translations/metadata.json`) and `copy-translations.js` stages locale `.json` files into `dist/` before zipping while excluding `template.json` and `metadata.json`.
+- Use `utils.t()`, `utils.tr()`, `loc()`, `itm()`, `char()`, etc. for localized text.
 
 ## 8. Defensive Coding Checklist
 
-Before shipping any mod:
-
-- [ ] All `window.modAPI` access uses optional chaining (see `typescript-afnm` skill)
-- [ ] Duplicate installation guard prevents re-initialization (e.g. `if (window.__myModInstalled) return;`)
-- [ ] Default flag values are initialized on startup
-- [ ] Flag keys are namespaced with mod name prefix
+- [ ] All `window.modAPI` access uses optional chaining
+- [ ] Top-level module evaluation is safe under `afnm-extract-translations` (Node, no `MOD_METADATA`)
+- [ ] Duplicate installation guard prevents re-initialization (`window.__afnmModInstalled`)
+- [ ] Default flag values are initialized on startup and namespaced by mod name
 - [ ] Debug API is exposed on `window.__afnmModDebug`
-- [ ] `bun run release:validate` passes cleanly
+- [ ] Pure logic has unit tests runnable via `bun test`
+- [ ] `TMPDIR="$HOME/.local/tmp" bun run release:validate` passes cleanly

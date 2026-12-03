@@ -5,35 +5,31 @@ description: Master orientation skill for Ascend From Nine Mountains mod develop
 
 # AFNM Modding — Orientation
 
-This skill routes to the correct specialized skill for AFNM mod tasks. For project layout, commands, conventions, and the ModAPI-first fallback ladder, see `AGENTS.md`. For deep patterns and pitfalls, see `SUPPLEMENTARY_GUIDE.md`.
+Entry-point router for AFNM mod tasks. For repo layout, commands, and rules, see `AGENTS.md`. For architecture patterns and runtime pitfalls, see `SUPPLEMENTARY_GUIDE.md`.
 
 ## When to Activate
 
 - Starting any AFNM mod development task
-- Unfamiliar with this project's layout or conventions
-- Unsure which specialized skill applies to the current task
+- Unfamiliar with this template's layout or conventions
+- Unsure which specialized skill applies
 
 ## Task-to-Skill Routing
 
 | Task | Skill to load |
 |------|--------------|
-| Writing or using ModAPI hooks, actions, utilities | `modapi-lookup` |
-| TypeScript code, types, interfaces | `typescript-afnm` |
-| General TypeScript patterns and best practices | `typescript-best-practices` |
-| Mod settings panels, custom screens, injected UI | `frontend-mod-ui` |
-| Generic frontend/web UI design | `frontend-design` |
+| Writing or using ModAPI hooks, actions, utilities, UI overrides | `modapi-lookup` |
+| TypeScript code, types, webpack externals, pure-logic tests | `typescript-afnm` |
+| Mod settings panels, custom screens, tabs, injected UI, overlays | `frontend-mod-ui` |
 | Build errors, typecheck failures, runtime bugs | `systematic-debugging` |
-| Verifying ModAPI surface against installed game | `runtime-oracle` |
-| Testing mod in the actual game client | `live-game-testing` |
-| Browser automation (generic or game Electron) | `agent-browser` |
-| Automating Electron desktop apps via CDP | `electron` |
+| Verifying ModAPI surface against the installed game | `runtime-oracle` |
+| Testing a mod in the live AFNM client (incl. CDP automation) | `live-game-testing` |
 | Pre-commit / pre-release validation | `pre-commit-validation` |
 | Steam Workshop publishing | `workshop-publishing` |
-| Commit messages, branch naming, tags | `conventional-git` |
-| Exploratory QA / bug hunting for web apps | `dogfood` |
+| Commit messages, branch naming, release tags | `conventional-git` |
 
-## Gotchas
+## Key Gotchas
 
-1. **This repo IS the mod template.** Do not create separate template directories or scaffold new project structures. The template is the working directory itself — modify it directly.
-
-2. **`bun`, not `npm`.** All commands use `bun`. Using `npm` will create lockfile conflicts and may pull different dependency versions.
+1. **This repo IS the mod.** Modify files directly; do not scaffold a nested project inside it.
+2. **`bun`, not `npm`.** All scripts and dependency installs use `bun`.
+3. **Never bundle React or MUI.** `react`, `react-dom`, `react-dom/client`, `@mui/material`, and `@mui/icons-material` are webpack externals provided by the game runtime.
+4. **Trust `.d.ts` + runtime over JSDoc `@example`s.** Upstream JSDoc examples in `afnm-types` can lag behind actual signatures (for example `modAPI.actions.startEvent` vs `screenAPI.actions.startEvent`). Check `node_modules/afnm-types/dist/mod.d.ts` and verify against `bun run runtime:grep`.

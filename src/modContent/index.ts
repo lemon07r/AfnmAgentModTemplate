@@ -1,11 +1,17 @@
 import type { ModAPI, ModOptionsFC, RootState } from 'afnm-types';
+import {
+  getEnabledFlagKey,
+  normalizeEnabledFlag,
+  readTemplateConfig,
+  type TemplateConfig,
+} from './config';
 
-type TemplateConfig = {
-  enabled: boolean;
-};
+function getModMetadata() {
+  return typeof MOD_METADATA !== 'undefined' ? MOD_METADATA : null;
+}
 
-const MOD_TAG = `[${MOD_METADATA.name}]`;
-const ENABLED_FLAG_KEY = `${MOD_METADATA.name}.enabled`;
+const MOD_TAG = `[${getModMetadata()?.name ?? 'mod'}]`;
+const ENABLED_FLAG_KEY = getEnabledFlagKey(getModMetadata()?.name ?? '');
 
 let lastKnownLocation: string | null = null;
 
@@ -22,13 +28,14 @@ function getGlobalFlags(): Record<string, number> {
 }
 
 function getConfig(): TemplateConfig {
-  return {
-    enabled: (getGlobalFlags()[ENABLED_FLAG_KEY] ?? 1) !== 0,
-  };
+  return readTemplateConfig(getGlobalFlags(), getModMetadata()?.name ?? '');
 }
 
 function setEnabled(enabled: boolean): TemplateConfig {
-  window.modAPI?.actions?.setGlobalFlag?.(ENABLED_FLAG_KEY, enabled ? 1 : 0);
+  window.modAPI?.actions?.setGlobalFlag?.(
+    ENABLED_FLAG_KEY,
+    normalizeEnabledFlag(enabled),
+  );
   return getConfig();
 }
 
@@ -150,9 +157,11 @@ const TemplateOptions: ModOptionsFC = ({ api }) => {
 };
 
 function installDebugApi() {
+  const metadata = getModMetadata();
+  if (!metadata) return;
   window.__afnmModDebug ??= {};
-  window.__afnmModDebug[MOD_METADATA.name] = {
-    getMetadata: () => ({ ...MOD_METADATA }),
+  window.__afnmModDebug[metadata.name] = {
+    getMetadata: () => ({ ...metadata }),
     getConfig,
     getLastLocation: () => lastKnownLocation,
     getSnapshot,
@@ -175,9 +184,13 @@ function registerSnapshotListener(modApi: ModAPI) {
 }
 
 function install() {
+  if (typeof MOD_METADATA === 'undefined') {
+    return;
+  }
+
   const modApi = window.modAPI;
 
-  if (!modApi) {
+  if (!modApi?.actions) {
     console.warn(MOD_TAG, 'ModAPI not available; template scaffold not installed.');
     return;
   }

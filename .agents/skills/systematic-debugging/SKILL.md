@@ -7,49 +7,30 @@ description: Four-phase debugging methodology for AFNM mods that prevents thrash
 
 Four-phase debugging methodology that prevents thrashing. No fixes without root cause understanding.
 
-## When to activate
+## When to Activate
 
-- When a build, typecheck, or runtime error occurs
-- When mod behavior doesn't match expectations
-- When a fix attempt fails and you're about to try another
-- When the same bug keeps reappearing
+- Build, typecheck, test, or runtime errors occur
+- Mod behavior does not match expectations
+- A fix attempt failed and you are about to try another
 
 ## Phases
 
-### Phase 1: Root Cause Investigation
+### 1. Root Cause Investigation
+1. Read the full error message and stack trace.
+2. Check `bun run runtime:grep -- "<symbol>"` and `node_modules/afnm-types/dist/mod.d.ts` to rule out a runtime/type mismatch.
+3. If `prebuild` (`afnm-extract-translations`) fails, remember Pass 6 evaluates `src/**/*.ts(x)` under Node without Webpack `DefinePlugin` or a DOM.
+4. Form a specific hypothesis before editing.
 
-Before writing any fix:
+### 2. Pattern Analysis
+- Check `SUPPLEMENTARY_GUIDE.md` §3 (Runtime Truths) and §6 (Anti-Patterns).
+- Verify hook timing (e.g. `onGenerateExploreEvents` runs pre-expansion; `onReduxAction*` runs in the reducer).
+- Check optional chaining on `window.modAPI?.hooks?.*` and the double-install guard (`window.__afnmModInstalled`).
 
-1. Read the exact error message and stack trace
-2. Identify the failing file and line number
-3. Use `bun run runtime:grep -- "<symbol>"` to check if the issue is a runtime mismatch
-4. Check if the ModAPI method exists: `bun run runtime:grep -- "<method-name>"`
-5. Form a specific hypothesis about why it's failing
+### 3. Hypothesis Testing
+- Change one thing at a time.
+- Run `bun run typecheck && bun run test && bun run build`.
+- Expose/inspect state via `window.__afnmModDebug['<mod-name>']`.
 
-### Phase 2: Pattern Analysis
-
-- Is this a known AFNM gotcha? Check `SUPPLEMENTARY_GUIDE.md` §3 (Runtime Truths) and §6 (Anti-Patterns)
-- Is the hook being used at the wrong timing? (See `MODAPI_QUICK_REFERENCE.md` for hook classifications)
-- Missing optional chaining on `window.modAPI?.hooks?.*`?
-- Is the mod being double-initialized? (Check for installation guard)
-
-### Phase 3: Hypothesis Testing
-
-- Test ONE change at a time
-- Run `bun run typecheck` after each change
-- Run `bun run build` to confirm it compiles
-- Use the debug API (`window.__afnmModDebug['<mod-name>']`) to inspect runtime state
-
-### Phase 4: Implementation
-
-- Fix the root cause, not the symptom
-- Add the installation guard if missing
-- Add optional chaining if missing
-- Update the debug API to expose the state that would have helped diagnose this
-
-## Guidelines
-
-- **After several failed attempts, step back.** Re-examine your assumptions. Use the runtime oracle to verify the API surface.
-- **Avoid fixing without understanding.** If you can't explain why the fix works, it's likely a band-aid.
-- **Prefer the oracle over guessing.** `bun run runtime:grep -- "<pattern>"` answers most "does this exist?" questions instantly.
-- **Check SUPPLEMENTARY_GUIDE.md first.** Many debugging questions are already answered there.
+### 4. Fix & Guard
+- Fix the root cause, not the symptom.
+- Add a unit test under `bun test` for pure logic regressions so the bug cannot recur.

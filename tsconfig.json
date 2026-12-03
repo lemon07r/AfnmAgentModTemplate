@@ -13,7 +13,8 @@
     "inlineSourceMap": false,
     "preserveConstEnums": true,
     "removeComments": false,
-    "jsx": "react-jsx",
+    "jsx": "react",
+    "isolatedModules": true,
     "lib": ["DOM", "ES2023"]
   },
   "include": ["src/**/*"],

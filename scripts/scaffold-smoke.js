@@ -12,6 +12,11 @@ const excluded = new Set([
   'dist',
   'builds',
   'tmp',
+  '.vera',
+  '.vera.lock',
+  '.claude',
+  '.agent',
+  'coverage',
 ]);
 
 function run(command, args) {
@@ -45,6 +50,7 @@ try {
   ]);
   run('bun', ['install', '--frozen-lockfile']);
   run('bun', ['run', 'typecheck']);
+  run('bun', ['run', 'test']);
   run('bun', ['run', 'build']);
   run('bun', ['run', 'package:validate']);
   console.log('Generated-project smoke test passed');

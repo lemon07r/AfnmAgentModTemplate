@@ -5,13 +5,12 @@ description: Standardized commit messages and branch naming for AFNM mod project
 
 # Skill: Conventional Git
 
-Standardized commit messages and branch naming for AFNM mods.
+Standardized commit messages, branch naming, and release tags for AFNM mods.
 
-## When to activate
+## When to Activate
 
-- When creating a commit
-- When creating a branch
-- When preparing a release tag
+- Creating a commit or branch
+- Preparing a release tag
 
 ## Commit Message Format
 
@@ -20,8 +19,6 @@ Standardized commit messages and branch naming for AFNM mods.
 
 [optional body]
 ```
-
-### Types
 
 | Type | When to use | SemVer |
 |------|-------------|--------|
@@ -32,27 +29,13 @@ Standardized commit messages and branch naming for AFNM mods.
 | `chore:` | Build, deps, tooling | - |
 | `chore(release):` | Version bump + release | - |
 
-### Examples
-
-```
-feat: add crafting difficulty modifier via onDeriveRecipeDifficulty hook
-fix: guard against double mod installation on hot reload
-docs: update ModAPI quick reference for new hooks
-perf: throttle subscribe callback to 4 Hz
-chore(release): v1.2.0
-```
-
 ## Branch Naming
 
-```
-<type>/<short-description>
-```
-
-Examples: `feat/crafting-hook`, `fix/double-install-guard`, `docs/update-api-ref`
+`<type>/<short-description>` (e.g. `feat/crafting-hook`, `fix/double-install-guard`).
 
 ## Rules
 
-- Keep commits scoped to one logical change.
-- Use imperative mood: "add feature" not "added feature".
-- Check `git diff` for secrets before committing.
-- Tag releases as `vX.Y.Z` (e.g., `v1.0.0`).
+- Keep commits scoped to one logical change; use imperative mood ("add feature", not "added feature").
+- Do not add AI attribution or co-author trailers.
+- Check `git diff` for secrets or scratch files before committing.
+- Tag releases as `vX.Y.Z` (e.g. `v1.0.0`).

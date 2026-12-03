@@ -194,6 +194,28 @@ function extractSummary(extractDir, gameDir, asarPath) {
         gameJs,
         'getCoreFormationAltarStats',
       ),
+      hasOverrideInventory: hasToken(gameJs, 'overrideInventory'),
+      hasOnItemAction: hasToken(gameJs, 'onItemAction'),
+      hasUseItemActions: hasToken(gameJs, 'useItemActions'),
+      hasPhysicalStatsData: hasToken(gameJs, 'physicalStats:'),
+      hasForgedStatsData: hasToken(gameJs, 'forgedStats:'),
+      hasAddAwakening: hasToken(gameJs, 'addAwakening'),
+      hasOverrideForging: hasToken(gameJs, 'overrideForging'),
+      hasGetPhysicalStatValue: hasToken(gameJs, 'getPhysicalStatValue'),
+      hasRemovedLegacyPhysicalStatUtils:
+        !hasToken(gameJs, 'eyesToCritChance') &&
+        !hasToken(gameJs, 'dantianToMaxBarrier'),
+      hasCombatSimUtils:
+        hasToken(gameJs, 'initCombat') &&
+        hasToken(gameJs, 'withAssessmentObserver'),
+      hasEquipmentReharmonizeHooks:
+        hasToken(gameJs, 'onDeriveEquipmentReharmonizeRequirement') &&
+        hasToken(gameJs, 'onCompleteEquipmentReharmonize'),
+      hasBattlesSlice: hasToken(gameJs, 'battles:'),
+      hasEquipmentAttunements: hasToken(gameJs, 'attunements'),
+      hasSectArchiveAndRemovedPopulationTarget:
+        hasToken(gameJs, 'populationEventArchive') &&
+        !hasToken(gameJs, 'populationTarget:'),
     },
   };
 }

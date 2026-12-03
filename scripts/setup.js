@@ -61,7 +61,7 @@ function getVersion(cmd) {
 
 function runCommand(label, cmd, args, cwd) {
   console.log(`\n== ${label} ==`);
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: true });
+  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
   return result.status === 0;
 }
 
@@ -132,10 +132,14 @@ const gameCandidates = [
 ];
 
 let gameFound = null;
-for (const candidate of gameCandidates) {
-  if (fs.existsSync(candidate)) {
-    gameFound = candidate;
-    break;
+if (process.env.AFNM_GAME_DIR && fs.existsSync(process.env.AFNM_GAME_DIR)) {
+  gameFound = process.env.AFNM_GAME_DIR;
+} else {
+  for (const candidate of gameCandidates) {
+    if (fs.existsSync(candidate)) {
+      gameFound = candidate;
+      break;
+    }
   }
 }
 
@@ -153,7 +157,7 @@ if (hasCommand('agent-browser')) {
   log('ok', 'agent-browser available (for automated game testing)');
 } else {
   log('--', 'agent-browser not installed (optional, for automated game testing)');
-  console.log('     Install with: npm install -g @anthropic/agent-browser');
+  console.log('     Install with: bun add -g agent-browser (or npm install -g agent-browser)');
 }
 
 // Verify build
@@ -169,8 +173,8 @@ if (!options['skip-verify']) {
 console.log('\n=== Setup Complete ===\n');
 console.log('Next steps:');
 console.log('  1. Update package.json with your mod\'s name, description, and author');
-console.log('  2. Update package.json afnmWorkshop fields for Workshop publishing');
+console.log('  2. Update package.json afnmWorkshop fields and DESCRIPTION.md for Workshop publishing');
 console.log('  3. Replace the example logic in src/modContent/index.ts');
-console.log('  4. Run: bun run build');
+console.log('  4. Run: bun run release:validate');
 console.log('  5. Copy builds/*.zip to your game\'s mods/ directory to test');
 console.log('\nSee README.md and AGENTS.md for more details.');

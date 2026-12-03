@@ -1,173 +1,92 @@
 # AFNM Modding Reference
 
-Practical reference for working with the Ascend From Nine Mountains modding system. This is not the primary source of truth for your mod's implementation details; it provides context about the game's modding surface and how to work with or against the live runtime.
+Practical reference for working with the *Ascend From Nine Mountains* modding system (`afnm-types@0.7.23` / AFNM `0.7.23`). For exact signatures, see `MODAPI_QUICK_REFERENCE.md` and `node_modules/afnm-types/dist/mod.d.ts`.
 
 ## Upstream Sources
 
-Check these first when AFNM updates or you need authoritative API docs:
-
 - **Docs site:** <https://lyeeedar.github.io/AfnmExampleMod/>
 - **Example repo:** <https://github.com/Lyeeedar/AfnmExampleMod>
-- **Types package:** `afnm-types` on npm (install as dev dependency)
+- **Types package:** `afnm-types` on npm (`devDependencies`)
 - **Local runtime oracle:** `bun run runtime:oracle`
 
-When docs, types, and the live runtime disagree, trust the installed runtime.
+When docs, JSDoc `@example`s, types, and the live runtime disagree, trust the installed runtime (`bun run runtime:grep`).
 
 ## ModAPI Fallback Ladder
 
-Use this order when deciding how to access game state or functionality. Always start at the top; only descend when the higher tier does not expose what you need.
+Always start at Tier 1 and only descend when higher tiers do not expose what you need.
 
 ### Tier 1 — Official Snapshot + Subscribe
 
 ```typescript
 const snap = window.modAPI?.getGameStateSnapshot?.();
-window.modAPI?.subscribe?.(() => { /* reactive updates */ });
+const unsub = window.modAPI?.subscribe?.(() => { /* reactive updates */ });
 ```
 
-Read-only. Safe. Covers player stats, inventory, location, calendar, flags, and most game state.
+Read-only, safe, covers player stats, inventory, location, calendar, sect, battles, flags, and breakthroughs.
 
-### Tier 2 — Official UI Integration
+### Tier 2 — Official UI Integration & Overrides
 
 ```typescript
 window.modAPI?.actions?.registerOptionsUI?.(MyOptionsComponent);
+window.modAPI?.actions?.addTab?.('journal', { id: 'myMod', title: 'Notes', component: MyTab });
+window.modAPI?.ui?.overrideInventory?.({ contexts: ['player', 'event'], component: MyInventory });
 window.modAPI?.injectUI?.('combat-victory', (api, inject) => { /* ... */ });
 window.modAPI?.actions?.addScreen?.({ key: 'myScreen', component: MyScreen });
 ```
-
-For rendering settings, injecting UI into existing dialogs, or creating full mod screens.
 
 ### Tier 3 — Official Hooks
 
 ```typescript
 window.modAPI?.hooks?.onLocationEnter?.((locationId, flags) => { /* ... */ });
-window.modAPI?.hooks?.onBeforeCombat?.((enemies, player, flags) => { /* ... */ });
+window.modAPI?.hooks?.onItemAction?.('pill', (groups, item) => groups);
 ```
 
-Observation or mutation hooks. See `MODAPI_QUICK_REFERENCE.md` for the full list.
+See `MODAPI_QUICK_REFERENCE.md` for the full hook list and classifications.
 
 ### Tier 4 — Raw Store (Read-Only Fallback)
 
 ```typescript
-const state = (window as any).gameStore?.getState?.();
-const player = state?.player?.player;
-const location = state?.location?.current;
+const state = (window as unknown as { gameStore?: { getState?: () => unknown } }).gameStore?.getState?.();
 ```
 
-`window.gameStore` is the live Redux store. Treat it as read-only. Do not dispatch actions or mutate state through it. Use it only when the official snapshot is missing a field you need.
+`window.gameStore` is the live Redux store. Treat it as strictly read-only; never dispatch actions through it.
 
 ### Tier 5 — React Fiber / DOM Scraping (Last Resort)
 
-Fiber traversal or DOM scraping is the final escape hatch. Only use it when:
-
-- the live modAPI does not expose the data
-- the docs site does not document a safe hook or API
-- the mod genuinely needs the missing signal
-
-If used, keep it inside a small adapter with `try/catch` boundaries, document the exact reason it exists, and plan to remove it when the official API catches up.
+Only use DOM/fiber traversal when `modAPI` and `gameStore` genuinely lack the signal. Wrap it in a small adapter with `try/catch`, document why it exists, and plan to remove it once an official API lands.
 
 ## Working With the Installed Game Runtime
 
-The runtime oracle (`scripts/installed-game-runtime.js`) selectively extracts
-`package.json` and `dist-electron` runtime files, skipping media assets. It handles
-the >2 GB archive without full extraction and caches under
-`~/.local/tmp/afnm-template/installed-game-runtime/` for inspection without Steam.
+The runtime oracle (`scripts/installed-game-runtime.js`) selectively extracts `package.json` and `dist-electron` runtime files (skipping >2 GB of media) into `~/.local/tmp/afnm-template/installed-game-runtime/` keyed by `app.asar` size + mtime.
 
 ```bash
-# Print a parity summary (version, hooks, launcher behavior)
 bun run runtime:oracle
-
-# Extract the bundle (cached by file fingerprint)
 bun run runtime:extract
-
-# Grep for specific symbols
-bun run runtime:grep -- "registerOptionsUI|injectUI|onGenerateExploreEvents"
-bun run runtime:grep -- "onAdvanceDay|onAdvanceMonth|onBeforeCombat"
+bun run runtime:grep -- "overrideInventory|onItemAction|getPhysicalStatValue|initCombat"
 ```
 
-**When to use this instead of launching the game:**
-
-- Confirming whether a hook or API method exists in the shipped runtime
-- Checking launcher behavior (disable_steam support, settings.json path)
-- Verifying that docs or type stubs match the actual binary
-- Any parity check where you don't need live UI interaction
-
-**Override the game path** if auto-detection misses your install:
+Override the install path if auto-detection misses:
 
 ```bash
 AFNM_GAME_DIR="/path/to/Ascend From Nine Mountains" bun run runtime:oracle
 ```
 
-## Live Game Testing
+Note: rolldown-bundled `dist-electron/Game.js` can emit `$`-prefixed minified identifiers (e.g. `$Od`), so use `[\w$]+` rather than `\w+` in regexes against `Game.js`.
 
-Use live testing only when the oracle is insufficient (e.g., UI smoke tests, visual verification).
-
-1. Place the built zip in the installed game's `mods/` directory
-2. Create an empty `disable_steam` file beside the game executable
-3. Launch with `launch-native.sh` (Linux) or the executable directly
-4. For DevTools access: launch with `--remote-debugging-port=9222`, then open `chrome://inspect` in Chrome
-5. **Delete `disable_steam` when done** — leaving it behind blocks Workshop mod loading
-
-## Known API Gaps (as of AFNM 0.7.17)
-
-The 0.7.17 declarations expose no dedicated root ModAPI for these cases:
+## Known API Gaps (AFNM 0.7.23)
 
 | Gap | Workaround |
 |-----|-----------|
 | World map event `triggerChance` interception | Register authored events with `addMapEventsToLocation` or `addEventsToLocation`; there is no dedicated chance hook |
 | Auto-battle toggle state | No typed snapshot field; verify the current UI before considering a DOM/fiber fallback |
 | Crafting action dispatch outside an active crafting screen | Inside screens/options use `api.actions.executeCraftingTechnique()` and `api.actions.previewCraftingTechnique()`; outside that context there is no standalone root ModAPI action |
-| Post-weight-expansion explore events | `onGenerateExploreEvents` fires before expansion; see SUPPLEMENTARY_GUIDE.md §3 |
+| Post-weight-expansion explore events | `onGenerateExploreEvents` fires before expansion; see `SUPPLEMENTARY_GUIDE.md` §3 |
 
-When you discover a new gap, consider filing a request with the game developer rather than building fragile workarounds.
+## Architectural & Runtime Notes
 
-## Key Runtime Facts
-
-For method signatures and hook parameters, see `MODAPI_QUICK_REFERENCE.md`. For hook timing details and pitfalls, see `SUPPLEMENTARY_GUIDE.md` §3.
-
-### State & Data
-
-- `CraftingTechnique.name` is a stable, non-localized identifier (not a display name)
-- Global flags are numeric only — store booleans as `0` / `1`
-- `fetch()` works normally on AFNM `0.7.x` — no special CSP workarounds needed
-- Harmony is selected by the player for sublime crafts; the removed
-  item-kind-to-harmony mapping must not be used.
-- `ItemDesc.dropQuality` is transient drop input; persisted equipment bonuses
-  use `harmonyAugment`, resolved by `utils.getFullItem()`.
-- `gameData.buffs` is the complete combat-buff registry, including buffs
-  reached from techniques, items, monsters, blessings, and nested effects.
-
-### UI & Components
-
-- React, ReactDOM, MUI, and MUI Icons are provided by the game runtime — externalize them in webpack (see `typescript-afnm` skill)
-- The game runtime exposes `window.React` — use it for `createElement` calls when JSX is not available
-- `registerOptionsUI` components receive `{ api }` with `api.components.GameButton` and `api.actions`
-- Tooltip utilities and components are on both root `ModAPI` and screen-context `ModReduxAPI`; see the quick reference for the registries
-- `injectUI` supports screen-specific sub-slots (see `MODAPI_QUICK_REFERENCE.md` § injectUI Slot Names)
-- Controller support and DOM changes in 0.7.17 can affect injection selectors; inspect the current client rather than assuming old selectors still match
-
-### Hooks & Actions
-
-- `onCreatePlayerCombatEntity` and `onCreatePlayerCraftingEntity` modify the player entity after creation, before the session begins
-- `onBeforeCraft` modifies recipe, recipe stats, or player crafting entity before crafting begins
-- `onModifyRecipeIngredients` dynamically alters recipe ingredients before UI and NPC encounters; runs before `onDeriveRecipeDifficulty`
-- `onDeriveRecipeDifficulty` always includes `control` and `intensity` in the gameFlags parameter
-- Equipment upgrade/reforge hooks (`onDeriveEquipmentUpgradeRequirement`, `onCompleteEquipmentUpgrade`, `onDeriveEquipmentReforgeRequirement`, `onCompleteEquipmentReforge`) allow overriding costs and results
-- Combat buffs: use `beforeTechniqueEffects`, `afterTechniqueEffects`, `onStackGainEffects`; legacy `onTechniqueEffects` + `afterTechnique` are no longer read
-- Buff interceptors can match `buff`, `statFilter`, or either; `statFilter`
-  reacts to non-zero contributions in any listed combat stat category.
-- `actions.getCoreFormationAltarStats(breakthrough)` aggregates the rewards
-  from the player's beaten Core Formation altars for modded golden cores.
-- `registerKeybinding` registers custom keyboard shortcuts (Controls > Mods); `KeybindingDefinition.action` accepts plain strings; `useKeybinding` responds to them in screen contexts; `utils.getRegisteredKeybindValue(action)` reads the current bound key at runtime
-- `utils.makeSave()`, `utils.loadSave()`, and `utils.listSaves()` are on `window.modAPI.utils` (no screen context required)
-- `actions.addToSectShop()` adds items directly to the Nine Mountain Sect Favour Exchange shop
-- `actions.triggerUIReset()` forces all UIRefreshWrapper components to unmount/remount
-
-### Screen/Options API
-
-- `utils.getHasSaveLoaded()` — check if a save is loaded (on `window.modAPI.utils`)
-- `api.useGameSettings()` — access game settings with getters/setters (e.g., `enableStancePreview`, `skipSeenDialogue`, `sexuality`)
-- `injectUI` generators receive `(api, inject)`; the helper supports placements such as `'after'`, `'before'`, `'appendChild'`, `'prependChild'`, and `'overlay'`
-
-### New Game Hook
-
-- `hooks.onNewGame(intent => modifiedIntent)` — intercept all new game parameters (starting items, techniques, flags, money, player entity, etc.)
+- **Module-evaluation safety:** `afnm-extract-translations` Pass 6 bundles `src/**/*.ts(x)` (excluding `*.test.ts(x)` and `*.d.ts`) and evaluates module top-level code under Node without `DefinePlugin` or DOM. Guard `MOD_METADATA` and `window` at top level.
+- **Externalized UI runtime:** React 19, ReactDOM, `@mui/material`, and `@mui/icons-material` are provided by the game runtime and externalized in `webpack.config.js` (Emotion is not externalized).
+- **Physical stats (0.7.20+):** Legacy per-stat helpers (`eyesToCritChance`, `dantianToMaxBarrier`, `getResistance`, `getItemEffectiveness`) were removed in favor of `utils.getPhysicalStatValue(effect, stats, forged?)` and `gameData.physicalStats` / `gameData.forgedStats`.
+- **Equipment persistence:** `ItemDesc.dropQuality` is transient drop input; persisted gear uses `harmonyAugment`, `attunements`, and optional `corruption` (`null` strips corruption). Resolve descriptors through `utils.getFullItem()`.
+- **Global flags:** Numeric only (`Record<string, number>`); store booleans as `0` / `1`.
+- **Networking:** `fetch()` works normally on AFNM `0.7.x` with no CSP restriction; keep remote failures non-fatal.
