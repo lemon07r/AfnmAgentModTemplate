@@ -1,0 +1,45 @@
+name: Release Template
+
+on:
+  push:
+    tags:
+      - 'template-*'
+
+permissions:
+  contents: write
+
+jobs:
+  release-template:
+    # Mods created from this template inherit the file but must never run it.
+    if: github.repository == 'lemon07r/AfnmAgentModTemplate'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Validate template and generated project
+        run: bun run release:validate:ci
+
+      - name: Package template source
+        run: |
+          mkdir -p tmp
+          git archive --format=zip --prefix=AfnmAgentModTemplate/ \
+            -o "tmp/AfnmAgentModTemplate-${GITHUB_REF_NAME#template-}.zip" HEAD
+
+      - name: Create Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" tmp/AfnmAgentModTemplate-*.zip \
+            --verify-tag \
+            --title "Template for AFNM ${GITHUB_REF_NAME#template-}" \
+            --generate-notes

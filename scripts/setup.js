@@ -38,6 +38,13 @@ if (options.name || options.author || options.description) {
   fs.writeFileSync(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
 }
 
+// Publishes the template itself; meaningless in a mod created from it.
+if (options.name) {
+  fs.rmSync(path.join(REPO_ROOT, '.github', 'workflows', 'template-release.yml'), {
+    force: true,
+  });
+}
+
 function log(prefix, msg) {
   console.log(`[${prefix}] ${msg}`);
 }
@@ -172,7 +179,7 @@ if (!options['skip-verify']) {
 
 console.log('\n=== Setup Complete ===\n');
 console.log('Next steps:');
-console.log('  1. Update package.json with your mod\'s name, description, and author');
+console.log('  1. Check the name, description and author in package.json (or rerun with --name, --description, --author)');
 console.log('  2. Update package.json afnmWorkshop fields and DESCRIPTION.md for Workshop publishing');
 console.log('  3. Replace the example logic in src/modContent/index.ts');
 console.log('  4. Run: bun run release:validate');

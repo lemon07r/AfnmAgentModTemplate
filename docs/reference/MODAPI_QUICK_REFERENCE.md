@@ -1,6 +1,6 @@
 # ModAPI Quick Reference
 
-Compact cheat sheet for `afnm-types@0.7.23`. `node_modules/afnm-types/dist/*.d.ts` defines exact signatures; see also the [upstream docs](https://lyeeedar.github.io/AfnmExampleMod/).
+Compact cheat sheet for `afnm-types@0.7.27`. `node_modules/afnm-types/dist/*.d.ts` defines exact signatures; see also the [upstream docs](https://lyeeedar.github.io/AfnmExampleMod/).
 
 All methods are on `window.modAPI` unless noted otherwise.
 
@@ -24,7 +24,7 @@ All methods are on `window.modAPI` unless noted otherwise.
 | Method | Signature | Notes |
 |--------|-----------|-------|
 | `ui.overrideInventory(config)` | `(ModInventoryOverrideConfig) => () => void` | Replace Spatial Ring contents (`contexts?: ('player' \| 'event')[]`, `priority?`, `component`) with error-boundary fallback; returns unregister fn |
-| `actions.registerOptionsUI(component)` | `(ModOptionsFC) => void` | Settings panel in mod-loading dialog |
+| `actions.registerOptionsUI(component, opts?)` | `(ModOptionsFC, { saveOnly? }) => void` | Settings panel in mod-loading dialog. `saveOnly: true` only hides the panel until a save is loaded; global flags stay global |
 | `actions.registerKeybinding(definition)` | `(KeybindingDefinition) => void` | Register custom keybinding; appears in Controls > Mods |
 | `actions.triggerUIReset()` | `() => void` | Force all UIRefreshWrapper-wrapped components to unmount/remount |
 | `injectUI(slotId, generator)` | `(slot, (api, inject) => void) => void` | Inject React content into a named game dialog/screen slot |
@@ -670,7 +670,26 @@ uncutStones              Record<Realm, UncutStonePool | undefined>
 tournamentConfigs        TournamentConfig[]
 ```
 
-## 0.7.23 Snapshot State
+## Added in 0.7.24 - 0.7.27
+
+| API | Notes |
+|-----|-------|
+| `api.useModTabs(slot)` + `api.components.ModTabContent` | List and render tabs other mods registered when you replace a built-in dialog |
+| `api.components.EquipmentComponent` | Native equipment/loadout panel |
+| `api.actions.setFavoriteItems(keys)` / `toggleFavoriteSellItem(key)` | Inventory favourites and the separate sell-screen favourite |
+| `utils.fuzzyMatch`, `matchesItemDescription`, `countMatchingItemStacks`, `itemBelongsInRealmGroup`, `getItemCorruptionName` | Native search, requirement and grouping rules; prefer these over hand-written matching |
+| `utils.doAddItemBatch` / `doRemoveItemBatch` | Mutate the inventory passed in; use a writable copy for previews |
+| `utils.planPillarBoardEdit`, `simulateGrid`, `getPillarCreationStats` | Pillar Creation planning without touching live state |
+| `gameData.realms`, `rarities`, `itemKinds` and their `*ToName` / `rarityToColour` maps | Native order and labels; use them instead of hardcoded lists |
+| `gameData.corruptions`, `worldAspects`, `lifeforms` | Live registries keyed by name or ID |
+| `actions.addWorldAspect`, `overrideLifeformVisuals` | Register world aspects and replace lifeform art |
+| `utils.listSaves()` | Now resolves to `BackupFileInfo[]` |
+
+- On a screen/options `api`, `actions.addItem` reads `stacks` and defaults to 1. The upstream `@example` shows `count`, which is ignored.
+- Crit conversion changed in 0.7.26: 1:1.5 for excess crit chance, 1:2.5 for overcrit above 90%. `utils.calculateCraftingOvercrit` rolls randomly, and its typed form takes only crit chance and multiplier; live crafts also pass overcrit, its cap bonus and chain growth.
+- Combat replays rerun combat callbacks when the player seeks. Keep counters in the supplied combat state and avoid side effects.
+
+## Snapshot State
 
 - `battles` (`BattlesState`) tracks active multi-unit Battle System encounters (`status`, raid/deployment state).
 - `player.player.extraFlames` holds additional equipped flames alongside legacy `supportFlame`.

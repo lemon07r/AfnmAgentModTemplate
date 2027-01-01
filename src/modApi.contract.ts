@@ -59,7 +59,7 @@ type RemovedCraftingStats = Assert<
 type DamageArity = Assert<Parameters<ModAPI['utils']['calculateDamage']>['length'] extends 7 ? true : false>;
 
 /**
- * Compile-only contract for the documented AFNM 0.7.23 surface.
+ * Compile-only contract for the documented AFNM 0.7.27 surface.
  * Not imported by the runtime bundle; calls below never run in the game.
  */
 export function assertModApiSurface(
@@ -153,7 +153,7 @@ export function assertModApiSurface(
   screenApi.utils.parseTooltipLine(screenApi.utils.expandTooltipTemplate(markup, new Map()));
   screenApi.utils.expandTooltipTags(markup);
 
-  // 0.7.18 - 0.7.23 UI overrides, inventory flows, forging, theming, and combat simulation
+  // 0.7.18 - 0.7.27 UI overrides, inventory flows, forging, theming, and combat simulation
   const unregisterInventory = api.ui.overrideInventory({
     contexts: ['player', 'event'],
     component: () => null,
@@ -211,6 +211,20 @@ export function assertModApiSurface(
   const searchMatch = screenApi.utils.matchesInventorySearch;
   const selFlow = screenApi.utils.itemSelectionFlow([]);
 
+  // 0.7.24 - 0.7.27 inventory rules, tab hosting, registries, and save-only options
+  api.actions.registerOptionsUI(() => null, { saveOnly: true });
+  const hostedTabs = screenApi.useModTabs('inventory');
+  const hostComponents = [components.EquipmentComponent, components.ModTabContent];
+  screenApi.actions.setFavoriteItems([itemKey]);
+  screenApi.actions.addItem({ name: label, stacks: 2 });
+  const matches: boolean =
+    api.utils.fuzzyMatch(label, label) &&
+    api.utils.matchesItemDescription({ name: label }, { name: label });
+  const owned: number = api.utils.countMatchingItemStacks(state.inventory.items, { name: label });
+  const realmNames: Readonly<Record<Realm, string>> = api.gameData.realmToName;
+  const rarityOrder: readonly Rarity[] = api.gameData.rarities;
+  const registries = [api.gameData.corruptions, api.gameData.worldAspects, api.gameData.lifeforms];
+
   const changes: Record<Rarity, number> = {
     mundane: 1, qitouched: 2, empowered: 3, resplendent: 4, incandescent: 5, transcendent: 6,
   };
@@ -267,6 +281,7 @@ export function assertModApiSurface(
   utils.t(historyText);
 
   void [
+    hostedTabs, hostComponents, matches, owned, realmNames, rarityOrder, registries,
     statInterceptor, backgroundTreasures, vfx, tournaments, scaling, costs, harmonies,
     damage, critChance, tooltip, recipeRow, itemComponent, inventoryActions, virtualGrid,
     flowBinding, glyphs, screenComponents, unregisterInventory, unregisterItemAction,

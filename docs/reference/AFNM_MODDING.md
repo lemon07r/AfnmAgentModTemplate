@@ -1,6 +1,6 @@
 # AFNM Modding Reference
 
-Practical reference for working with the *Ascend From Nine Mountains* modding system (`afnm-types@0.7.23` / AFNM `0.7.23`). For exact signatures, see `MODAPI_QUICK_REFERENCE.md` and `node_modules/afnm-types/dist/mod.d.ts`.
+Practical reference for working with the *Ascend From Nine Mountains* modding system (`afnm-types@0.7.27` / AFNM `0.7.27`). For exact signatures, see `MODAPI_QUICK_REFERENCE.md` and `node_modules/afnm-types/dist/mod.d.ts`.
 
 ## Upstream Sources
 
@@ -73,7 +73,7 @@ AFNM_GAME_DIR="/path/to/Ascend From Nine Mountains" bun run runtime:oracle
 
 Note: rolldown-bundled `dist-electron/Game.js` can emit `$`-prefixed minified identifiers (e.g. `$Od`), so use `[\w$]+` rather than `\w+` in regexes against `Game.js`.
 
-## Known API Gaps (AFNM 0.7.23)
+## Known API Gaps (AFNM 0.7.27)
 
 | Gap | Workaround |
 |-----|-----------|

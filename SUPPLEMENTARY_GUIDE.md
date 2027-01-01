@@ -2,7 +2,7 @@
 
 Distilled patterns and pitfalls from shipping real AFNM mods (`AFNM-CraftBuddy`, `Lucky All Around`, `ElderGPT Spirit Ring`).
 
-Targets `afnm-types@0.7.23` and AFNM `0.7.23-c7ce6be`. Use `node_modules/afnm-types/dist/*.d.ts` for API shapes and `bun run runtime:oracle` / `bun run runtime:grep` for runtime behavior.
+Targets `afnm-types@0.7.27` and AFNM `0.7.27-4a77660`. Use `node_modules/afnm-types/dist/*.d.ts` for API shapes and `bun run runtime:oracle` / `bun run runtime:grep` for runtime behavior.
 
 ## 1. Pick The Right Mod Shape First
 

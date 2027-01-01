@@ -23,7 +23,7 @@ Consult `docs/reference/MODAPI_QUICK_REFERENCE.md` and `node_modules/afnm-types/
 4. If an API is new or behaves unexpectedly, verify it in the shipped bundle with `bun run runtime:grep -- "<symbol>"`.
 5. For upstream content examples, see <https://lyeeedar.github.io/AfnmExampleMod/>.
 
-## Key Decision Points (AFNM 0.7.23)
+## Key Decision Points (AFNM 0.7.27)
 
 - **Always use optional chaining** on `window.modAPI` access (see `typescript-afnm`).
 - **Inventory customization**: prefer `modAPI.ui.overrideInventory` (replaces Spatial Ring contents while keeping dialog controls + error-boundary fallback) and `modAPI.hooks.onItemAction(kind, interceptor)` over brittle DOM injection.

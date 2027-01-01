@@ -45,6 +45,10 @@ Upload mods to Steam Workshop and manage the release lifecycle.
 4. Commit and push to `main`.
 5. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z` (triggers `.github/workflows/release.yml` using `DESCRIPTION.md` as the release body).
 
+## Releasing The Template Itself
+
+Only for `lemon07r/AfnmAgentModTemplate`. It has no Workshop item, and its `package.json` keeps the starter name and version. Push a `template-X.Y.Z` tag named after the supported AFNM version (add `-N` for later revisions). `.github/workflows/template-release.yml` validates the scaffold and publishes the source archive.
+
 ## Rules
 
 - Always upload to Workshop BEFORE pushing the `v*` git tag (GitHub Actions only builds the GitHub Release).

@@ -2,7 +2,7 @@
 
 This template is the default starting point for new *Ascend From Nine Mountains* mods. Keep it lean, ModAPI-first, and easy for later agents to extend.
 
-Targets `afnm-types@0.7.23` / AFNM `0.7.23`. `src/modApi.contract.ts` checks the documented API shapes at compile time and is not bundled. Use `node_modules/afnm-types/dist/*.d.ts` for exact signatures; inspect the installed runtime for behavior.
+Targets `afnm-types@0.7.27` / AFNM `0.7.27`. `src/modApi.contract.ts` checks the documented API shapes at compile time and is not bundled. Use `node_modules/afnm-types/dist/*.d.ts` for exact signatures; inspect the installed runtime for behavior.
 
 ## Read Order
 
@@ -80,6 +80,8 @@ Agents have standing permission to edit, correct, prune, or improve any doc or `
 - If you launch the real client directly, create `disable_steam` beside the executable first and delete it immediately when done; launch from the game's directory so `./settings.json` does not pollute the repo.
 
 ## Release Workflow
+
+These steps are for a mod made from this template. The template itself has no Workshop item: push `main`, then a `template-X.Y.Z` tag (X.Y.Z is the AFNM version), which runs `.github/workflows/template-release.yml`. Never push a `v*` tag or run `workshop:upload` from the template repository.
 
 1. Finish code, tests, and docs; update `DESCRIPTION.md` if public copy changed.
 2. Run `TMPDIR="$HOME/.local/tmp" bun run release:validate`.

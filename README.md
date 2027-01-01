@@ -1,6 +1,6 @@
 # AFNM Agent Mod Template
 
-A reusable starter repo for building *Ascend From Nine Mountains* mods with a workflow that matches the AFNM `0.7.23` ModAPI types, installed-runtime validation, unit testing, and Steam Workshop packaging.
+A reusable starter repo for building *Ascend From Nine Mountains* mods with a workflow that matches the AFNM `0.7.27` ModAPI types, installed-runtime validation, unit testing, and Steam Workshop packaging.
 
 If you are handing this repo to an AI coding agent, have it read [AGENTS.md](./AGENTS.md) first.
 
@@ -11,7 +11,7 @@ If you are handing this repo to an AI coding agent, have it read [AGENTS.md](./A
 - a compile-only ModAPI surface contract (`src/modApi.contract.ts`) checked by `tsc --noEmit`
 - installed-runtime inspection scripts for verifying the live game bundle without launching Steam
 - packaging and Workshop upload helpers that derive metadata from `package.json` and `DESCRIPTION.md`
-- preinstalled React 19 / MUI 9 / Redux Toolkit dependencies matching the AFNM `0.7.23` runtime
+- preinstalled React 19 / MUI 9 / Redux Toolkit dependencies matching the AFNM `0.7.27` runtime
 
 Use the upstream [AfnmExampleMod](https://github.com/Lyeeedar/AfnmExampleMod) repo as the content/API reference. Use this repo as the implementation scaffold you actually clone for new work.
 
@@ -24,7 +24,7 @@ Use the upstream [AfnmExampleMod](https://github.com/Lyeeedar/AfnmExampleMod) re
 1. Clone or copy this directory into a new repo.
 2. Run the setup script:
    ```bash
-   bun run setup
+   bun run setup --name my-mod --author "Your Name" --description "What it does"
    ```
    This installs dependencies, clones the [ModUploader-AFNM](https://github.com/lemon07r/ModUploader-AFNM) sibling repo (needed for Workshop uploads), detects your game installation, and verifies the build works. Works on Windows, macOS, and Linux.
 3. Update `package.json`:
@@ -55,7 +55,7 @@ Start in `src/modContent/index.ts` for gameplay logic and settings wiring.
 - `src/global.d.ts`
   Shared typings for `MOD_METADATA`, `window.modAPI`, runtime React, and the debug registry.
 - `src/modApi.contract.ts`
-  Compile-only checks for the documented AFNM `0.7.23` API surface; not bundled.
+  Compile-only checks for the documented AFNM `0.7.27` API surface; not bundled.
 - `scripts/mod-package.js`
   Single source of truth for metadata and `gameVersion` resolution.
 - `scripts/installed-game-runtime.js`
